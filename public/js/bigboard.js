@@ -53,7 +53,7 @@ function chart({w,h,series,xMax,yMax,yTicks,breaks=[],xLabel,fmt=v=>Math.round(v
   for(const t of yTicks) g+=`<line class="grid" x1="${L}" x2="${L+pw}" y1="${Y(t).toFixed(1)}" y2="${Y(t).toFixed(1)}"/><text class="yl" x="${L-6}" y="${(Y(t)+4).toFixed(1)}">${t}</text>`;
   for(const b of breaks) g+=`<line class="brk" x1="${X(b-.5).toFixed(1)}" x2="${X(b-.5).toFixed(1)}" y1="${T}" y2="${T+ph}"/>`;
   g+=`<text class="xl" x="${L+pw/2}" y="${h-4}">${esc(xLabel)}</text>`;
-  let marks='', labels='';
+  let marks='', labels=''; const tags=[];
   series.forEach(s=>{
     if(!s.pts.length) return;
     const pts=s.pts.map(([x,y])=>`${X(x).toFixed(1)},${Y(y).toFixed(1)}`);
@@ -61,8 +61,15 @@ function chart({w,h,series,xMax,yMax,yTicks,breaks=[],xLabel,fmt=v=>Math.round(v
     if(dots) s.pts.forEach(([x,y],i)=>{marks+=`<circle class="${s.hollow&&s.hollow.has(i)?'pt hollow':'pt'}" cx="${X(x).toFixed(1)}" cy="${Y(y).toFixed(1)}" r="4.5"/>`;});
     else {const [x,y]=s.pts.at(-1); marks+=`<circle class="pt" cx="${X(x).toFixed(1)}" cy="${Y(y).toFixed(1)}" r="4.5"/>`;}
     marks+='</g>';
-    if(R>12){const [x,y]=s.pts.at(-1); labels+=`<text class="dl" x="${(X(x)+9).toFixed(1)}" y="${(Y(y)+4).toFixed(1)}">${esc(fmt(y))}</text>`;}
+    if(R>12){const [x,y]=s.pts.at(-1); tags.push({x:X(x)+9,y:Y(y)+4,t:fmt(y)});}
   });
+  // Direct labels on the last points, nudged apart so close values don't print over each other.
+  tags.sort((a,b)=>a.y-b.y);
+  // The same value at the same height only needs saying once.
+  for(let i=tags.length-1;i>0;i--) if(tags[i].t===tags[i-1].t&&tags[i].y-tags[i-1].y<14) tags.splice(i,1);
+  for(let i=1;i<tags.length;i++) tags[i].y=Math.max(tags[i].y,tags[i-1].y+14);
+  for(let i=tags.length-1;i>=0;i--){const lim=i===tags.length-1?T+ph+4:tags[i+1].y-14; if(tags[i].y>lim) tags[i].y=lim;}
+  for(const g of tags) labels+=`<text class="dl" x="${g.x.toFixed(1)}" y="${g.y.toFixed(1)}">${esc(g.t)}</text>`;
   return `<svg class="tchart" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${g}${marks}${labels}</svg>`;
 }
 
@@ -93,13 +100,13 @@ function matchTable(state,seats){
 }
 
 /* ---------- Player boxes ---------- */
-const BOGEY=new Set([159,162,163,165,166,168,169]);
+// Always a column of its own, so the list never moves: routes when there are any, otherwise why not.
 function checkoutCol(cfg,p,rem,left,active){
-  if(!p.opened) return `<div class="bp-co"><p class="none">Needs a double to start</p></div>`;
-  if(!cfg.doubleOut) return '';
-  const routes=checkouts(rem,left,4);
-  if(!routes.length) return `<div class="bp-co"><span class="cap">Checkout</span><p class="none">${rem>170?'Not on a finish yet':BOGEY.has(rem)?`No finish on ${esc(rem)}`:left<3?`Not out with ${left} dart${left>1?'s':''}`:'No finish'}</p></div>`;
-  return `<div class="bp-co"><span class="cap">${active&&left<3?`With ${left} dart${left>1?'s':''} left`:'Checkout'}</span>
+  const cap=active&&left<3?`With ${left} dart${left>1?'s':''} left`:cfg.doubleOut?'Checkout':'Checkout, straight out';
+  if(!p.opened) return `<div class="bp-co"><span class="cap">${cap}</span><p class="none">Needs a double to start</p></div>`;
+  const routes=checkouts(rem,left,4,cfg.doubleOut), max=cfg.doubleOut?170:180;
+  if(!routes.length) return `<div class="bp-co"><span class="cap">${cap}</span><p class="none">${rem>max?'Not on a finish yet':left<3?`Not out with ${left} dart${left>1?'s':''}`:`No finish on ${esc(rem)}`}</p></div>`;
+  return `<div class="bp-co"><span class="cap">${cap}</span>
     <ol>${routes.map((r,k)=>`<li class="n${r.length}${k?'':' best'}">${r.map(x=>`<b class="${chipClass(x)}">${esc(x)}</b>`).join('')}</li>`).join('')}</ol></div>`;
 }
 
@@ -110,14 +117,11 @@ export function playerBoxes(game,seats){
     let rem=p.remaining,left=3;
     if(active&&s.mode==='darts'&&s.turn.length){const r=game.turnEval(); if(!r.bust) rem=r.rem; left=3-s.turn.length;}
     const t=seats[i], legs=cfg.legsToWin>1?`<span class="legs" aria-label="${esc(p.legs)} legs won">${Array.from({length:cfg.legsToWin},(_,k)=>`<i class="${k<p.legs?'won':''}"></i>`).join('')}</span>`:'';
-    const co=checkoutCol(cfg,p,rem,left,active);
     const recent=t.leg.slice(-8);
-    return `<section class="bp s${i}${active?' is-active':''}${co?'':' no-co'}">
+    return `<section class="bp s${i}${active?' is-active':''}"><div class="bp-in">
       <div class="bp-head"><i class="sw"></i><span class="bp-name">${esc(p.name)}</span>${legs}${active?'<span class="throwing">To throw</span>':''}</div>
-      <div class="bp-main">
-        <div class="bp-score"><div class="bp-rem">${esc(rem)}</div>${active&&s.mode==='darts'?`<div class="bp-turn">${slots(s.turn)}</div>`:''}</div>
-        ${co}
-      </div>
+      <div class="bp-score"><div class="bp-rem">${esc(rem)}</div>${active&&s.mode==='darts'?`<div class="bp-turn">${slots(s.turn)}</div>`:''}</div>
+      ${checkoutCol(cfg,p,rem,left,active)}
       <div class="bp-stats">
         <div><b>${esc(avg(p.st))}</b><span>Avg</span></div>
         <div><b>${t.legDarts?esc((t.legPts/t.legDarts*3).toFixed(1)):'–'}</b><span>Leg avg</span></div>
@@ -125,7 +129,7 @@ export function playerBoxes(game,seats){
         <div><b>${esc(t.legDarts)}</b><span>Darts</span></div>
       </div>
       <div class="bp-visits">${recent.length?recent.map(v=>`<b class="${v.bust?'bust':''}">${v.bust?'Bust':esc(v.pts)}</b>`).join(''):'<span>No visits this leg</span>'}</div>
-    </section>`;
+    </div></section>`;
   }).join('');
 }
 

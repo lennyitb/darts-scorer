@@ -44,3 +44,16 @@ test('screenHtml shows each player, the checkout routes, and escapes names', ()=
   assert.ok(h.includes('bs-banner good'));
   assert.ok(screenHtml({game:null},{score:size,avg:size}).includes('Start a game'));
 });
+
+test('straight out has routes too, and every player box keeps its checkout column', ()=>{
+  assert.deepEqual(checkouts(60,3,4,false)[0],['T20']);
+  assert.deepEqual(checkouts(180,3,4,false),[['T20','T20','T20']]);
+  assert.deepEqual(checkouts(181,3,4,false),[]);
+  for(const doubleOut of [true,false]){
+    const g=Game.create({...cfg,start:501,doubleOut,names:['A','B','C']});
+    g.submitTotal(180);
+    const size={w:400,h:160};
+    const h=screenHtml({game:g,setup:false,pending:null,buffer:'',msg:null,phones:null},{score:size,avg:size});
+    assert.equal(h.match(/class="bp-co"/g).length,3);
+  }
+});

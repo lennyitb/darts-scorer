@@ -7,7 +7,7 @@ import {validConfig} from './scoring.js';
 import {screenHtml} from './bigboard.js';
 import {Awake} from './remote.js';
 import {confetti, stopConfetti} from './confetti.js';
-import {unicorn, stopUnicorn, turnKey, rosieTurnStarted} from './unicorn.js';
+import {mascot, stopMascot, turnKey, mascotStarting} from './mascots.js';
 
 const LS='darts-scorer-v1';
 const root=document.getElementById('screen');
@@ -51,9 +51,9 @@ function render(){
   if(!view) view=fromStorage();
   if(view.game&&!view.game.over&&!view.setup) stopConfetti();
   root.innerHTML=screenHtml(view,sizes);
-  // Rosie gets a unicorn as each of her turns starts; not when the tab first opens on her turn.
-  const t=turnKey(view);
-  if(turn!==undefined&&rosieTurnStarted(turn,t)) unicorn();
+  // Rosie and Andy get their mascot as each of their turns starts; not when the tab first opens.
+  const t=turnKey(view), kind=turn===undefined?null:mascotStarting(turn,t);
+  if(kind) mascot(kind);
   turn=t;
   // The charts draw at their boxes' real size, so draw again if the layout gave them another.
   const m=measure();
@@ -92,6 +92,6 @@ export function setActive(on){
     document.removeEventListener('keydown',onKey); document.removeEventListener('pointermove',onMove);
     root.removeEventListener('dblclick',toggleFull);
     clearTimeout(idle); document.body.classList.remove('screen-idle');
-    awake.release(); stopConfetti(); stopUnicorn(); root.innerHTML='';
+    awake.release(); stopConfetti(); stopMascot(); root.innerHTML='';
   }
 }

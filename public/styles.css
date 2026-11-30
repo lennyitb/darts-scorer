@@ -386,7 +386,7 @@ body.screen-idle,body.screen-idle *{cursor:none!important}
 .bs-empty h1{font-family:var(--cond);font-weight:800;font-size:clamp(40px,9vh,120px);margin:0;line-height:1}
 .bs-empty p{color:var(--muted);font-size:clamp(16px,3vh,36px);margin:0}
 
-/* Rosie's turn (unicorn.js): a rainbow and a prancing unicorn over the big screen, about 4s */
+/* Turn mascots (mascots.js): Rosie's unicorn under a rainbow, Andy's calf over a meadow, about 4s each */
 .uc{position:fixed;inset:0;z-index:15;pointer-events:none;overflow:hidden;animation:uc-fade 4.2s linear forwards}
 .uc-rainbow{position:absolute;left:0;bottom:0;width:100%;height:100%;opacity:.85}
 .uc-rainbow path{stroke-dasharray:1;stroke-dashoffset:1;stroke-linecap:round;animation:uc-draw 2.6s cubic-bezier(.35,.1,.3,1) .1s forwards}
@@ -408,10 +408,21 @@ body.screen-idle,body.screen-idle *{cursor:none!important}
 @keyframes uc-nod{from{transform:rotate(-5deg)}to{transform:rotate(6deg)}}
 @keyframes uc-swish{from{transform:rotate(-8deg)}to{transform:rotate(10deg)}}
 @keyframes uc-twinkle{0%{opacity:0;transform:scale(.3) rotate(0)}40%{opacity:1;transform:scale(1) rotate(30deg)}100%{opacity:0;transform:scale(.4) rotate(80deg)}}
+/* Andy's calf: a quicker trot, a head toss now and then, a hill that rises in and hearts. */
+.calf .uc-run{height:30vh}
+.calf .uc-bob{animation-duration:.3s}
+.calf .uc-leg{animation-duration:.3s}
+.calf .uc-head{transform-origin:156px 70px;animation:calf-toss 1.3s ease-in-out infinite}
+.calf .uc-tail{transform-origin:50px 78px;animation:uc-swish .3s ease-in-out infinite alternate}
+.calf-meadow{opacity:1;animation:calf-rise .6s ease-out both}
+.calf-hearts i{color:#f27c9c;text-shadow:0 0 10px rgba(242,124,156,.6)}
+@keyframes calf-toss{0%,55%,100%{transform:rotate(0)}68%{transform:rotate(-22deg)}80%{transform:rotate(6deg)}90%{transform:rotate(-4deg)}}
+@keyframes calf-rise{from{transform:translateY(20vh)}to{transform:none}}
 /* With reduced motion: no running or prancing, just the pair fading in and out in the middle. */
 @media (prefers-reduced-motion: reduce){
   .uc-run{left:50%;animation:none;transform:translateX(-50%)}
   .uc-bob,.uc-leg,.uc-head,.uc-tail,.uc-mane,.uc-sparkles{animation:none}
   .uc-sparkles{display:none}
+  .calf-meadow{animation:none}
   .uc-rainbow path{animation:none;stroke-dashoffset:0}
 }

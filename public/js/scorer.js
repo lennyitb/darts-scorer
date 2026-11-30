@@ -379,21 +379,26 @@ function applyRemote(c){
   render();
 }
 
-// The chip in the game header, and the pairing dialog while it's open.
+// The pairing card beside the keypad, and the pairing dialog while it's open.
+// The QR code only ever shows here on the scorer, never on the big screen.
 function renderPhones(){
   const key=JSON.stringify([pairing,room&&room.code,phones,link,location.href]);
   if(key===phonesKey) return;
   phonesKey=key;
-  const el=$('phones');
-  if(el) el.innerHTML=pairing?phoneChip():'';
+  const el=$('paircard');
+  if(el){el.hidden=!pairing; el.innerHTML=pairing?pairCardHtml():'';}
   if(document.getElementById('pairDlg')) openPhones();
   queueCast();
 }
-function phoneChip(){
-  if(link==='moved') return `<button class="phonechip moved" data-act="phones"><span class="dot"></span>Phones moved to another tab</button>`;
-  const live=phones&&link==='live';
-  const what=!room?(link==='down'?'Reconnecting…':'Opening…'):`${room.code} · ${phones?`${phones} phone${phones>1?'s':''}`:'No phone yet'}`;
-  return `<button class="phonechip" data-act="phones" title="Phone keypads"><span class="dot ${live?'live':''}"></span>${what}</button>`;
+function pairCardHtml(){
+  if(link==='moved') return `<div class="pc-text"><b>Phones moved to another tab</b><span>They're sending scores there now.</span><button class="btn small" data-act="phones">Options</button></div>`;
+  if(!room) return `<div class="pc-text"><b>Phone keypads</b><span>${link==='down'?"Can't reach the server. Trying again…":'Opening a code…'}</span><button class="btn small" data-act="phones">Options</button></div>`;
+  const live=phones&&link==='live', url=keypadUrl();
+  return `<div class="qrbox" data-url="${esc(url)}">${qrSvg(url)}</div>
+    <div class="pc-text"><span class="sub">Scan to enter scores from a phone, or type</span>
+      <div class="pc-code">${esc(room.code)}</div>
+      <span class="pc-status"><span class="dot ${live?'live':''}"></span>${link==='down'?'Reconnecting…':phones?`${phones} phone${phones>1?'s':''} connected`:'No phone yet'}</span>
+      <button class="btn small" data-act="phones">Options</button></div>`;
 }
 
 function pairHtml(){
@@ -443,7 +448,7 @@ let castQueued=false;
 function castView(){
   return {type:'view',game:game?{state:S(),done:game.done}:null,setup:setupOpen||!game,
     pending:pending?{v:pending.v,min:pending.min}:null,buffer,msg,
-    phones:pairing&&room&&link!=='moved'?{code:room.code,url:keypadUrl(),n:phones}:null};
+    phones:pairing&&room&&link!=='moved'?{code:room.code,n:phones}:null};
 }
 // The big screen and keypad routes load this module too, but only a scorer tab feeds the screen.
 const hosting=()=>!document.body.classList.contains('screen-mode')&&!document.body.classList.contains('keypad-mode');

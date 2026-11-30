@@ -3,7 +3,6 @@
    The view may come from another tab or a saved game, so every value goes through esc(). */
 import {checkouts, scoreVisit, applyVisit, newStats} from './scoring.js';
 import {esc, avg, chipClass, slots, entryHtml, statsTable} from './board.js';
-import {qrSvg} from './qr.js';
 
 /* ---------- Data ---------- */
 // Every visit of the match, leg by leg: [{seat, round, pts, darts, bust, checkout}].
@@ -138,22 +137,16 @@ export function playerBoxes(game,seats){
 // view: what the scorer tab sent (or the saved game): {game:Game|null, setup, pending, buffer, msg, phones}.
 export function screenHtml(view,sizes){
   const game=view.game;
-  if(!game) return `<div class="bs-empty"><h1>Big screen</h1><p>Start a game in the scorer tab and it shows up here.</p>${phonesCard(view.phones)}</div>`;
-  const s=game.state, cfg=s.config, t=trends(s,game.done), pair=!!(view.phones&&!view.phones.n);
+  if(!game) return `<div class="bs-empty"><h1>Big screen</h1><p>Start a game in the scorer tab and it shows up here.</p></div>`;
+  const s=game.state, cfg=s.config, t=trends(s,game.done);
   const rules=[cfg.doubleIn?'Double in':null,cfg.doubleOut?'double out':'straight out'].filter(Boolean).join(', ');
   const head=`<header class="bs-head"><span class="fmt">${esc(cfg.start)}</span>
     <span class="bs-rules"><b>${esc(rules.charAt(0).toUpperCase()+rules.slice(1))}</b> · ${cfg.legsToWin>1?`First to ${esc(cfg.legsToWin)} legs · Leg ${esc(s.leg)}`:'Single leg'}</span>
     <span class="spacer"></span>${view.phones?`<span class="bs-code">Keypad code <b>${esc(view.phones.code)}</b></span>`:''}</header>`;
   return `<div class="bs">${head}
     <div class="bs-players" data-n="${s.players.length}">${playerBoxes(game,t.seats)}</div>
-    <footer class="bs-trends${pair?' pairing':''}">${trendsHtml(s,game.done,sizes)}${pair?phonesCard(view.phones):''}</footer>
+    <footer class="bs-trends">${trendsHtml(s,game.done,sizes)}</footer>
     ${overlays(view,game)}</div>`;
-}
-
-// Until the first phone joins, the code to join with. Once one has, the header keeps just the code.
-function phonesCard(ph){
-  if(!ph||!ph.url) return '';
-  return `<div class="bs-pair"><div class="qrbox">${qrSvg(ph.url)}</div><div><span>Scan to enter scores, or type the code</span><b>${esc(ph.code)}</b></div></div>`;
 }
 
 function overlays(view,game){

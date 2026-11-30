@@ -86,9 +86,9 @@ without a big screen open. Tap **Phones**, then **Pair phones with this
 scorer**: a QR code and a 4-character code appear. Scan the QR code with a
 phone's camera, or open the app on the phone, tap **Phones**, choose **Use this
 device as a keypad** and type the code. Several phones can join the same
-scorer. While phones are paired, a chip next to **New game** shows the code and
-how many are connected, and the big screen shows the code too, with a QR code
-until the first phone joins.
+scorer. While phones are paired, a card under the players on the scorer keeps the QR
+code, the code and how many phones are connected in view. The big screen shows
+only the code in its corner, never the QR code.
 
 - The scorer runs the game: setup, undo and ranked saving all happen there,
   under whoever is signed in on it. Phones only send what was thrown, then show

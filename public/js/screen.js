@@ -53,6 +53,13 @@ function render(){
   // The charts draw at their boxes' real size, so draw again if the layout gave them another.
   const m=measure();
   if(JSON.stringify(m)!==JSON.stringify(sizes)&&m.score.w>0){sizes=m; root.innerHTML=screenHtml(view,sizes);}
+  fitVisits();
+}
+// Each box's row of this leg's scores keeps the newest: the oldest drop off the left as it fills.
+function fitVisits(){
+  for(const row of root.querySelectorAll('.bp-visits')){
+    while(row.children.length>1&&row.scrollWidth>row.clientWidth+1) row.firstElementChild.remove();
+  }
 }
 function onResize(){cancelAnimationFrame(raf); raf=requestAnimationFrame(render);}
 

@@ -117,7 +117,8 @@ export function playerBoxes(game,seats){
     let rem=p.remaining,left=3;
     if(active&&s.mode==='darts'&&s.turn.length){const r=game.turnEval(); if(!r.bust) rem=r.rem; left=3-s.turn.length;}
     const t=seats[i], legs=cfg.legsToWin>1?`<span class="legs" aria-label="${esc(p.legs)} legs won">${Array.from({length:cfg.legsToWin},(_,k)=>`<i class="${k<p.legs?'won':''}"></i>`).join('')}</span>`:'';
-    const recent=t.leg.slice(-8);
+    // screen.js drops the oldest ones that don't fit, so the latest always shows.
+    const recent=t.leg.slice(-30);
     return `<section class="bp s${i}${active?' is-active':''}"><div class="bp-in">
       <div class="bp-head"><i class="sw"></i><span class="bp-name">${esc(p.name)}</span>${legs}${active?'<span class="throwing">To throw</span>':''}</div>
       <div class="bp-score"><div class="bp-rem">${esc(rem)}</div>${active&&s.mode==='darts'?`<div class="bp-turn">${slots(s.turn)}</div>`:''}</div>

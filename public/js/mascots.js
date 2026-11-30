@@ -1,12 +1,13 @@
 /* Turn mascots on the big screen: for a few seconds as a player's turn starts, Rosie gets a
-   unicorn prancing under a rainbow and Andy a young bull trotting over a meadow. Each sits above
+   unicorn prancing under a rainbow, Andy a young bull trotting over a meadow and Lenny a sumo
+   wrestler rolling across a sandy ring. Each sits above
    the board with pointer-events off, so nothing waits on it.
    The turn logic is pure so tests can drive it; the overlay needs a DOM. */
 
 const word=w=>name=>new RegExp('^'+w+'\\b','i').test(String(name||'').trim());
-export const isRosie=word('rosie'), isAndy=word('andy');
+export const isRosie=word('rosie'), isAndy=word('andy'), isLenny=word('lenny');
 // Which mascot a player gets, if any.
-export function mascotFor(name){return isRosie(name)?'unicorn':isAndy(name)?'calf':null;}
+export function mascotFor(name){return isRosie(name)?'unicorn':isAndy(name)?'calf':isLenny(name)?'sumo':null;}
 
 // Where the match is, to tell a new turn from a re-render, a typed digit or an undo.
 // Null while there is nothing to throw at: no game, the setup screen, or a won leg.
@@ -123,15 +124,51 @@ function hearts(){
   return `<div class="uc-sparkles calf-hearts" aria-hidden="true">${s}</div>`;
 }
 
+// An original drawing: a round, cheerful sumo wrestler curled up into a ball, so he can roll.
+const SUMO=`<svg class="uc-svg sumo-svg" viewBox="0 0 200 200" aria-hidden="true">
+  <circle cx="100" cy="104" r="84" fill="#f2c79e" stroke="#c99468" stroke-width="3"/>
+  <path d="M40 150 q-14 18 4 26 q16 4 22 -12 Z" fill="#eebb8e" stroke="#c99468" stroke-width="2.5"/>
+  <path d="M160 150 q14 18 -4 26 q-16 4 -22 -12 Z" fill="#eebb8e" stroke="#c99468" stroke-width="2.5"/>
+  <path d="M22 118 q78 30 156 0 l-4 26 q-74 26 -148 0 Z" fill="#2c3e8c" stroke="#1b2760" stroke-width="2.5"/>
+  <path d="M92 124 l-4 34 h24 l-4 -34 Z" fill="#2c3e8c" stroke="#1b2760" stroke-width="2.5"/>
+  <path d="M94 158 v14 M100 158 v16 M106 158 v14" stroke="#1b2760" stroke-width="3" stroke-linecap="round"/>
+  <path d="M70 98 q30 16 60 0" fill="none" stroke="#c99468" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="100" cy="112" r="3" fill="#c99468"/>
+  <path d="M30 92 q-20 -8 -16 -30 q10 -6 22 4 q6 10 6 24 Z" fill="#eebb8e" stroke="#c99468" stroke-width="2.5"/>
+  <path d="M170 92 q20 -8 16 -30 q-10 -6 -22 4 q-6 10 -6 24 Z" fill="#eebb8e" stroke="#c99468" stroke-width="2.5"/>
+  <circle cx="100" cy="58" r="36" fill="#f6d0aa" stroke="#c99468" stroke-width="3"/>
+  <path d="M68 46 q4 -26 32 -28 q28 2 32 28 q-14 -10 -32 -10 q-18 0 -32 10 Z" fill="#1e1a1a"/>
+  <ellipse cx="100" cy="18" rx="9" ry="6" fill="#1e1a1a"/><path d="M95 16 q5 -12 14 -10 q-4 4 -6 10 Z" fill="#1e1a1a"/>
+  <path d="M84 48 l10 4 M116 48 l-10 4" stroke="#1e1a1a" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M83 58 q5 -6 10 0 M107 58 q5 -6 10 0" fill="none" stroke="#1e1a1a" stroke-width="3" stroke-linecap="round"/>
+  <ellipse cx="78" cy="68" rx="6" ry="4" fill="#f09a8a" opacity=".6"/><ellipse cx="122" cy="68" rx="6" ry="4" fill="#f09a8a" opacity=".6"/>
+  <path d="M88 72 q12 12 24 0 Z" fill="#8a3a3a" stroke="#1e1a1a" stroke-width="2" stroke-linejoin="round"/>
+</svg>`;
+
+function ring(){
+  // A sandy ring floor with a straw border along the bottom.
+  return `<svg class="uc-rainbow sumo-ring" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <path d="M-20 900 L-20 800 Q800 740 1620 800 L1620 900 Z" fill="#e3cc94"/>
+    <path d="M-20 800 Q800 740 1620 800" fill="none" stroke="#b58e4a" stroke-width="16" stroke-dasharray="40 10"/></svg>`;
+}
+function dust(){
+  // Puffs of sand kicked up behind him, timed to his trip across.
+  let s='';
+  for(let i=0;i<9;i++){const x=4+i*11, d=(0.25+i*0.38).toFixed(2);
+    s+=`<i style="left:${x}vw;animation-delay:${d}s"></i>`;}
+  return `<div class="sumo-dust" aria-hidden="true">${s}</div>`;
+}
+
 let timer=0;
-// kind: 'unicorn' or 'calf'.
+// kind: 'unicorn', 'calf' or 'sumo'.
 export function mascot(kind){
   stopMascot();
   const el=document.createElement('div');
   el.className='uc '+kind; el.id='mascot'; el.setAttribute('aria-hidden','true');
-  el.innerHTML=kind==='calf'
-    ? meadow()+hearts()+`<div class="uc-run"><div class="uc-bob">${CALF}</div></div>`
-    : rainbow()+sparkles()+`<div class="uc-run"><div class="uc-bob">${UNICORN}</div></div>`;
+  const run=art=>`<div class="uc-run"><div class="uc-bob">${art}</div></div>`;
+  el.innerHTML=kind==='sumo'?ring()+dust()+run(SUMO)
+    :kind==='calf'?meadow()+hearts()+run(CALF)
+    :rainbow()+sparkles()+run(UNICORN);
   document.body.appendChild(el);
   timer=setTimeout(stopMascot,DUR);
 }

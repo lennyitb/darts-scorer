@@ -386,7 +386,7 @@ body.screen-idle,body.screen-idle *{cursor:none!important}
 .bs-empty h1{font-family:var(--cond);font-weight:800;font-size:clamp(40px,9vh,120px);margin:0;line-height:1}
 .bs-empty p{color:var(--muted);font-size:clamp(16px,3vh,36px);margin:0}
 
-/* Turn mascots (mascots.js): Rosie's unicorn under a rainbow, Andy's calf over a meadow, about 4s each */
+/* Turn mascots (mascots.js): Rosie's unicorn, Andy's calf and Lenny's sumo wrestler, about 4s each */
 .uc{position:fixed;inset:0;z-index:15;pointer-events:none;overflow:hidden;animation:uc-fade 4.2s linear forwards}
 .uc-rainbow{position:absolute;left:0;bottom:0;width:100%;height:100%;opacity:.85}
 .uc-rainbow path{stroke-dasharray:1;stroke-dashoffset:1;stroke-linecap:round;animation:uc-draw 2.6s cubic-bezier(.35,.1,.3,1) .1s forwards}
@@ -418,11 +418,19 @@ body.screen-idle,body.screen-idle *{cursor:none!important}
 .calf-hearts i{color:#f27c9c;text-shadow:0 0 10px rgba(242,124,156,.6)}
 @keyframes calf-toss{0%,55%,100%{transform:rotate(0)}68%{transform:rotate(-22deg)}80%{transform:rotate(6deg)}90%{transform:rotate(-4deg)}}
 @keyframes calf-rise{from{transform:translateY(20vh)}to{transform:none}}
+/* Lenny's sumo wrestler: a ball that rolls across a sandy ring, kicking up dust. */
+.sumo .uc-run{height:30vh;aspect-ratio:1;bottom:7vh;animation-timing-function:linear}
+.sumo .uc-bob{transform-origin:50% 52%;animation:sumo-roll 3.9s linear forwards}
+.sumo-ring{animation:calf-rise .5s ease-out both}
+.sumo-dust i{position:absolute;bottom:7vh;width:8vh;height:5vh;border-radius:50%;background:#d9bf86;opacity:0;animation:sumo-puff .9s ease-out forwards}
+@keyframes sumo-roll{from{transform:rotate(0)}to{transform:rotate(1080deg)}}
+@keyframes sumo-puff{0%{opacity:.85;transform:scale(.4)}100%{opacity:0;transform:translate(-4vh,-6vh) scale(1.6)}}
 /* With reduced motion: no running or prancing, just the pair fading in and out in the middle. */
 @media (prefers-reduced-motion: reduce){
   .uc-run{left:50%;animation:none;transform:translateX(-50%)}
   .uc-bob,.uc-leg,.uc-head,.uc-tail,.uc-mane,.uc-sparkles{animation:none}
   .uc-sparkles{display:none}
-  .calf-meadow{animation:none}
+  .calf-meadow,.sumo-ring{animation:none}
+  .sumo-dust{display:none}
   .uc-rainbow path{animation:none;stroke-dashoffset:0}
 }

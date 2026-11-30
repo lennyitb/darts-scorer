@@ -1,8 +1,8 @@
-/* The relay between a big screen and the phones used as its keypad. The big screen runs the game:
+/* The relay between a scorer and the phones used as its keypad. The scorer runs the game:
    phones send it commands, and it sends back the state they render. Server-sent events carry
    everything to the browsers, which send with POST.
-   Rooms live only in memory. After a restart the big screen reopens its room with the same code
-   and keys, and phones simply reconnect. A phone holds {code, key}; the big screen also holds hostKey. */
+   Rooms live only in memory. After a restart the scorer reopens its room with the same code
+   and keys, and phones simply reconnect. A phone holds {code, key}; the scorer also holds hostKey. */
 import {randomBytes, randomInt, timingSafeEqual} from 'node:crypto';
 import {HttpError} from './http.js';
 
@@ -32,7 +32,7 @@ export function createRemotes({joinLimiter,baseHeaders={},maxRooms=50,maxPhones=
     return role?{r,role}:{};
   }
 
-  // Phones see 'gone' when they reconnect, and wait for the big screen to come back.
+  // Phones see 'gone' when they reconnect, and wait for the scorer to come back.
   function drop(r){rooms.delete(r.code); r.phones.forEach(p=>p.end()); if(r.host) r.host.end();}
 
   function open({code,hostKey,key}={}){
@@ -46,7 +46,7 @@ export function createRemotes({joinLimiter,baseHeaders={},maxRooms=50,maxPhones=
     if(rooms.size>=maxRooms){
       let old=null;
       for(const x of rooms.values()) if(!x.host&&(!old||x.idleSince<old.idleSince)) old=x;
-      if(!old) throw new HttpError(503,'Too many big screens are open. Try again later.');
+      if(!old) throw new HttpError(503,'Too many scorers are open. Try again later.');
       drop(old);
     }
     if(!want){
@@ -63,7 +63,7 @@ export function createRemotes({joinLimiter,baseHeaders={},maxRooms=50,maxPhones=
   function join({code}={}){
     if(!joinLimiter.allowed('join')) throw new HttpError(429,'Too many wrong codes. Try again in a few minutes.');
     const r=typeof code==='string'?rooms.get(code.trim().toUpperCase()):null;
-    if(!r){joinLimiter.failed('join'); throw new HttpError(404,'No big screen has that code');}
+    if(!r){joinLimiter.failed('join'); throw new HttpError(404,'No scorer has that code');}
     return {code:r.code,key:r.key};
   }
 
@@ -95,17 +95,17 @@ export function createRemotes({joinLimiter,baseHeaders={},maxRooms=50,maxPhones=
     res.on('close',()=>{ if(r.phones.delete(res)&&r.host) write(r.host,{type:'presence',phones:r.phones.size}); });
   }
 
-  // Phones send {cmd}, which goes to the big screen as it is; the big screen checks it.
-  // The big screen sends {state}, which is kept for phones that connect later.
+  // Phones send {cmd}, which goes to the scorer as it is; the scorer checks it.
+  // The scorer sends {state}, which is kept for phones that connect later.
   function send(body){
     const {r,role}=lookup(body.code,body.k);
-    if(!r) throw new HttpError(404,"That big screen isn't open");
+    if(!r) throw new HttpError(404,"That scorer isn't open");
     if(role==='phone'){
-      if('state' in body) throw new HttpError(403,'Only the big screen sends state');
+      if('state' in body) throw new HttpError(403,'Only the scorer sends state');
       if(!plain(body.cmd)) throw new HttpError(400,'cmd must be an object');
       const json=JSON.stringify(body.cmd);
       if(json.length>512) throw new HttpError(413,'Command too large');
-      if(!r.host) throw new HttpError(409,"The big screen isn't connected");
+      if(!r.host) throw new HttpError(409,"The scorer isn't connected");
       write(r.host,`{"type":"command","cmd":${json}}`);
       return {ok:true};
     }
@@ -121,7 +121,7 @@ export function createRemotes({joinLimiter,baseHeaders={},maxRooms=50,maxPhones=
   function close(body){
     const {r,role}=lookup(body.code,body.k);
     if(!r) return {ok:true};
-    if(role!=='host') throw new HttpError(403,'Only the big screen can close its room');
+    if(role!=='host') throw new HttpError(403,'Only the scorer can close its room');
     rooms.delete(r.code);
     r.phones.forEach(p=>end(p,{type:'closed'}));
     if(r.host) end(r.host,{type:'closed'});

@@ -1,46 +1,29 @@
-/* Scoreboard markup shared by the scorer, the big screen and the phone keypad.
+/* Scoreboard markup shared by the scorer and the phone keypad (bigboard.js draws the big screen).
    Pure functions of a Game plus a few UI values, with no DOM, so they also load in Node.
    The keypad renders state that came over the network, so every value goes through esc(). */
-import {IMPOSSIBLE, checkout, scoreVisit, applyVisit, newStats} from './scoring.js';
+import {IMPOSSIBLE, checkout} from './scoring.js';
 
 export const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const QUICK=[0,26,41,45,60,81,85,100,140,180];
 export const avg=st=>st.darts?(st.pts/st.darts*3).toFixed(1):'0.0';
 export const chipClass=l=>l[0]==='T'?'t':(l[0]==='D'||l==='Bull')?'d':'';
 
-// Each seat's visits so far this leg, oldest first: points, or 'Bust'.
-export function legVisits(state){
-  const cfg=state.config, n=state.players.length, out=state.players.map(()=>[]);
-  const ps=state.players.map(()=>({remaining:cfg.start,opened:!cfg.doubleIn,legs:0,last:null,st:newStats()}));
-  try{
-    state.visits.forEach((e,i)=>{const seat=(state.legStarter+i)%n, c=scoreVisit(cfg,ps[seat],e); applyVisit(ps[seat],c); out[seat].push(c.bust?'Bust':c.pts);});
-  }catch(e){}
-  return out;
-}
+export const slots=turn=>[0,1,2].map(i=>{const d=turn[i]; return `<div class="slot ${d?'full '+chipClass(d.l):''}">${d?esc(d.l):''}</div>`;}).join('');
 
-const slots=turn=>[0,1,2].map(i=>{const d=turn[i]; return `<div class="slot ${d?'full '+chipClass(d.l):''}">${d?esc(d.l):''}</div>`;}).join('');
-
-// big: the big screen's cards, which add the turn's darts and this leg's visits.
-export function playersHtml(game,{big=false}={}){
-  const s=game.state, cfg=s.config, visits=big?legVisits(s):null;
+export function playersHtml(game){
+  const s=game.state, cfg=s.config;
   return s.players.map((p,i)=>{
     const active=i===s.current&&!game.over;
     let rem=p.remaining,left=3;
     if(active&&s.mode==='darts'&&s.turn.length){const r=game.turnEval(); if(!r.bust) rem=r.rem; left=3-s.turn.length;}
     const co=cfg.doubleOut&&p.opened?checkout(rem,active?left:3):null;
     const legs=cfg.legsToWin>1?`<span class="legs" aria-label="${esc(p.legs)} legs won">${Array.from({length:cfg.legsToWin},(_,k)=>`<i class="${k<p.legs?'won':''}"></i>`).join('')}</span>`:'';
-    let extra='';
-    if(big){
-      if(active&&s.mode==='darts') extra+=`<div class="p-turn darts">${slots(s.turn)}</div>`;
-      const v=visits[i].slice(-6);
-      extra+=`<div class="p-visits" aria-label="This leg">${v.length?v.map(x=>`<b class="${x==='Bust'?'bust':''}">${esc(x)}</b>`).join(''):'<span>No visits yet</span>'}</div>`;
-    }
     return `<section class="player${active?' is-active':''}" ${active?'aria-current="true"':''}>
       <div class="p-name">${esc(p.name)}${legs}${active?'<span class="throwing">to throw</span>':''}</div>
       <div class="p-rem" aria-label="${esc(rem)} remaining">${esc(rem)}</div>
-      <div class="p-meta"><span>Avg ${esc(avg(p.st))}</span><span>Last ${p.last==null?'–':esc(p.last)}</span>${active||big?`<span>Darts ${esc(p.st.darts)}</span>`:''}</div>
+      <div class="p-meta"><span>Avg ${esc(avg(p.st))}</span><span>Last ${p.last==null?'–':esc(p.last)}</span>${active?`<span>Darts ${esc(p.st.darts)}</span>`:''}</div>
       ${co?`<div class="co"><span>${active&&left<3?`With ${left} left`:'Checkout'}</span>${co.map(x=>`<b class="${chipClass(x)}">${x}</b>`).join('')}</div>`:''}
-      ${!p.opened?'<div class="note">Needs a double to start scoring</div>':''}${extra}
+      ${!p.opened?'<div class="note">Needs a double to start scoring</div>':''}
     </section>`;
   }).join('');
 }

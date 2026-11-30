@@ -63,7 +63,7 @@ export function createApp({dbFile=':memory:',publicDir=PUBLIC,cookieSecure=false
   }
 
   /* ---------- Handlers: each gets {body, params, url, s (session), req, res} and returns JSON,
-     or answers res itself (the big screen's event streams) ---------- */
+     or answers res itself (phone keypads' event streams) ---------- */
   const H={
     getSession:({s})=>({account:auth.accountJson(s&&s.account)}),
 

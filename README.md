@@ -19,8 +19,9 @@ no dependencies, in an unprivileged container.
   counts, highest checkout
 - Keyboard entry: digits, <kbd>Enter</kbd>, <kbd>Backspace</kbd>,
   <kbd>Esc</kbd>, <kbd>U</kbd> or <kbd>Ctrl/⌘+Z</kbd> to undo
-- Big screen mode: show the scoreboard large on a computer or TV and enter
-  scores from phones
+- A big screen tab with no controls, for a TV or casting: each player's score
+  with a list of checkout routes beside it, and a bar of trends along the bottom
+- Phone keypads: enter scores from phones, with or without the big screen
 - Light and dark themes follow the system setting
 
 The game in progress is saved in `localStorage`, so a reload or a closed tab
@@ -60,34 +61,54 @@ so it only stores games that could really have been played.
 - An unfinished ranked game counts as abandoned when someone starts a new
   one, or after a day without a turn. Abandoned games don't count.
 
-## Big screen and phone keypad
+## Big screen
 
-On the computer or TV that will show the scores, tap **Big screen**, then
-**Use this screen as the scoreboard**. The scoreboard fills the window and a
-pairing card shows a QR code and a 4-character code. Scan the QR code with a
-phone's camera, or open the app on the phone, tap **Big screen**, choose **Use
-this device as a keypad** and type the code. Several phones can join the same
-screen.
+Tap **Big screen** to open the scoreboard in a new tab. It has no buttons or
+menus, so it's ready to cast to a Chromecast (in Chrome: **Cast…**, then **Cast
+tab**) or to drag onto a TV. Double-click it or press <kbd>F</kbd> for full
+screen; the pointer hides when it stops moving.
 
-- The big screen runs the game, as the scorer always does: setup, undo and
-  ranked saving all happen there, under whoever is signed in on it. Phones only
-  send what was thrown, then show the board the big screen sends back.
+- Each player gets a box with the score left, a vertical list of checkout
+  routes beside it (the suggested route first, then alternatives that set up
+  or finish differently), their average, leg average, last score and darts
+  thrown, and this leg's visits.
+- A bar along the bottom shows the trends: every visit this leg per player, the
+  3-dart average through the whole match, and a table of match stats.
+- The game keeps running in the scorer tab, which sends the big screen
+  everything it shows, including a total as it's typed, busts and 180s, and
+  the confetti. It needs no server and no pairing. Opened without a scorer
+  tab, it shows the saved game.
+
+## Phone keypads
+
+Phones can enter scores for the game on any device running the scorer, with or
+without a big screen open. Tap **Phones**, then **Pair phones with this
+scorer**: a QR code and a 4-character code appear. Scan the QR code with a
+phone's camera, or open the app on the phone, tap **Phones**, choose **Use this
+device as a keypad** and type the code. Several phones can join the same
+scorer. While phones are paired, a chip next to **New game** shows the code and
+how many are connected, and the big screen shows the code too, with a QR code
+until the first phone joins.
+
+- The scorer runs the game: setup, undo and ranked saving all happen there,
+  under whoever is signed in on it. Phones only send what was thrown, then show
+  the board the scorer sends back.
 - Phones get the same keypad as the scorer: turn totals or dart by dart, the
   checkout question, and next leg, rematch and undo checkout once a leg is won.
-  New games are set up on the big screen.
+  New games are set up on the scorer.
 - If two phones enter at once, only the first entry counts. The other phone is
   told the board changed, so the same turn can't be entered twice.
 - A reload of either page picks up where it left off, and so does a server
-  restart. The big screen keeps its code, and phones reconnect by themselves.
-- **Disconnect phones** gives the big screen a new code, so anyone still holding
-  the old one is out. Opening the big screen in a second tab moves it there,
-  and the first tab offers to take it back.
-- The QR code links to the address the big screen's page was opened at, so
-  open it at the address phones use too, normally your proxy's public URL.
-  Phones then connect from any network. On `localhost` or `127.0.0.1` the link
-  would point phones at themselves, and the pairing card warns about that.
-- Over HTTPS, both pages keep their screens awake while in use. Browsers only
-  allow that on secure pages.
+  restart. The scorer keeps its code, and phones reconnect by themselves.
+- **Disconnect phones** gives the scorer a new code, so anyone still holding the
+  old one is out. **Stop using phones** closes it. Pairing from a second tab
+  moves the phones there, and the first tab offers to take them back.
+- The QR code links to the address the scorer's page was opened at, so open it
+  at the address phones use too, normally your proxy's public URL. Phones then
+  connect from any network. On `localhost` or `127.0.0.1` the link would point
+  phones at themselves, and the pairing card warns about that.
+- Over HTTPS, the big screen, a paired scorer and the keypad keep their screens
+  awake. Browsers only allow that on secure pages.
 
 ## Run it
 
@@ -143,7 +164,7 @@ location /darts/ {
 ```
 
 The redirect matters: without the trailing slash, the browser resolves
-`favicon.svg` and `api/` against the parent path. Big screen mode keeps an
+`favicon.svg` and `api/` against the parent path. Phone keypads keep an
 event stream open to `api/remote/events`. That needs nothing extra in nginx:
 the server turns off proxy buffering for it with `X-Accel-Buffering: no`, and
 sends a heartbeat every 25 seconds, well inside the default 60-second read
@@ -160,15 +181,17 @@ it to the app's own `api/` path.
 | `public/styles.css` | Styles |
 | `public/js/scoring.js` | x01 rules and log replay, shared by the scorer and the server |
 | `public/js/game.js` | Scorer state and moves, without the DOM |
-| `public/js/scorer.js` | Scoreboard, number pad, new-game sheet, and big screen mode |
-| `public/js/board.js` | Scoreboard markup shared by the scorer, the big screen and the keypad |
-| `public/js/keypad.js`, `public/js/remote.js` | The phone keypad, and the link between it and the big screen |
+| `public/js/scorer.js` | Scoreboard, number pad, new-game sheet, phone pairing, and the feed to the big screen |
+| `public/js/board.js` | Scoreboard markup shared by the scorer and the keypad |
+| `public/js/screen.js`, `public/js/bigboard.js` | The big screen tab, and its markup and charts |
+| `public/js/keypad.js`, `public/js/remote.js` | The phone keypad, and the link between it and the scorer |
+| `public/js/confetti.js` | The confetti, shared by the scorer and the big screen |
 | `public/js/qr.js` | QR code encoder for the pairing link |
 | `public/js/app.js`, `public/js/views/` | Routing, sign-in, History, Players, and Admin pages |
 | `public/js/api.js` | API calls and the queue of unsaved ranked games |
 | `server/index.js` | HTTP server: static files, JSON API, `/healthz` |
 | `server/games.js`, `server/stats.js` | Saving and reading games; stats and Elo |
-| `server/remotes.js` | Relay between a big screen and its phones, kept in memory |
+| `server/remotes.js` | Relay between a scorer and its phones, kept in memory |
 | `server/auth.js`, `server/db.js`, `server/cli.js` | Accounts and sessions, SQLite schema, admin commands |
 | `test/` | `npm test`, using Node's built-in test runner |
 | `Dockerfile` | `node:24-alpine`, running as the `node` user, with a healthcheck |

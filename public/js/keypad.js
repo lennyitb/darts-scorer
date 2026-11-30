@@ -1,4 +1,4 @@
-/* The phone keypad for a big screen (#/keypad). The big screen runs the game: this view renders
+/* The phone keypad for a scorer tab (#/keypad). The scorer runs the game: this view renders
    the state it publishes and sends it commands. Typing a total or choosing a multiplier stays
    on the phone until it becomes a whole entry. Kept apart from scorer.js, whose listeners
    would act on this view's buttons. */
@@ -10,7 +10,7 @@ import {joinRoom, sendRoom, eventsUrl, Channel, Awake, randomId} from './remote.
 const LS='darts-keypad-v1';
 const root=document.getElementById('keypad');
 const awake=new Awake();
-// creds: {code, key}. view: the big screen's last published view. host: the big screen is connected.
+// creds: {code, key}. view: the scorer's last published view. host: the scorer is connected.
 // link: 'off', 'connecting', 'live' or 'waiting' (the room isn't open). busy: the command awaiting an answer.
 let active=false, creds=null, chan=null, view=null, host=false, link='off', buffer='', mult=1, busy=null, lastRev=null;
 let note=null, noteTimer=null, form={code:'',err:'',joining:false};
@@ -39,7 +39,7 @@ function disconnect(){
 async function join(code){
   form.joining=true; form.err=''; form.code=code; render();
   try{ const r=await joinRoom(code); form.code=''; useCreds({code:r.code,key:r.key}); }
-  catch(e){ form.err=e.status===404?'No big screen has that code. Check the code on the screen.':e.message; }
+  catch(e){ form.err=e.status===404?'No scorer has that code. Check the code it shows.':e.message; }
   finally{ form.joining=false; render(); }
 }
 
@@ -47,10 +47,10 @@ function onEvent(m){
   switch(m.type){
     case 'presence': link='live'; host=!!m.host; if(!host) clearBusy(); break;
     case 'state': link='live'; setView(m.view); break;
-    // The room isn't open: the big screen may be reloading, asleep, or back after a server restart.
+    // The room isn't open: the scorer may be reloading, asleep, or back after a server restart.
     case 'gone': link='waiting'; host=false; clearBusy(); chan.retry(); break;
-    case 'full': return forget('That big screen already has as many phones as it allows.');
-    case 'closed': return forget('The big screen disconnected its phones. Scan the code on the screen to carry on.');
+    case 'full': return forget('That scorer already has as many phones as it allows.');
+    case 'closed': return forget('The scorer disconnected its phones. Scan its new code to carry on.');
   }
   render();
 }
@@ -62,7 +62,7 @@ function setView(v){
   view=v;
   if(busy){
     const a=(Array.isArray(v.acks)?v.acks:[]).find(x=>x&&x.id===busy.id);
-    if(a){ if(!a.ok) flash(a.why||'The big screen refused that.'); clearBusy(); }
+    if(a){ if(!a.ok) flash(a.why||'The scorer refused that.'); clearBusy(); }
   }
 }
 
@@ -73,38 +73,37 @@ async function send(c){
   if(busy||!host||!view||!view.state) return;
   const id=randomId();
   // It may still have gone through, so don't suggest entering it again blindly.
-  busy={id,timer:setTimeout(()=>{busy=null; flash('No answer from the big screen. Check it before entering again.'); render();},5000)};
+  busy={id,timer:setTimeout(()=>{busy=null; flash('No answer from the scorer. Check it before entering again.'); render();},5000)};
   render();
   try{ await sendRoom(creds.code,creds.key,{cmd:{...c,id,rev:view.rev}}); }
   catch(e){
     if(!busy||busy.id!==id) return;
     clearBusy();
-    flash(e.status===409?"The big screen isn't connected.":e.status===404?"That big screen isn't open.":e.message);
+    flash(e.status===409?"The scorer isn't connected.":e.status===404?"That scorer isn't open.":e.message);
     render();
   }
 }
 
 /* ---------- Render ---------- */
 function statusText(){
-  if(link==='waiting') return 'Waiting for the big screen…';
+  if(link==='waiting') return 'Waiting for the scorer…';
   if(link!=='live') return 'Connecting…';
-  return host?'Connected':'Big screen offline';
+  return host?'Connected':'Scorer offline';
 }
 
 function formHtml(){
   return `<form class="card kp-join">
     <h1>Phone keypad</h1>
-    <p class="sub">Enter scores here and they show on a big screen. Scan the code on the big screen with your camera, or type the code it shows.</p>
-    <label for="kpCode" class="lbl">Code on the big screen</label>
+    <p class="sub">Enter scores here for a game running on another device. On that device, tap <b>Phones</b> and <b>Pair phones with this scorer</b>, then scan its QR code with your camera or type the code it shows.</p>
+    <label for="kpCode" class="lbl">Code from the scorer</label>
     <div class="kp-row"><input class="input code-input" id="kpCode" name="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(form.code)}" placeholder="K7QM" required>
     <button class="btn primary" type="submit" ${form.joining?'disabled':''}>${form.joining?'Joining…':'Join'}</button></div>
     ${form.err?`<p class="err" role="alert">${esc(form.err)}</p>`:''}
-    <p class="sub">To show the scoreboard on a computer or TV, open this app there and choose <b>Big screen</b>, then <b>Use this screen as the scoreboard</b>.</p>
     <div class="row"><a class="btn" href="#/">Back to the scorer</a></div>
   </form>`;
 }
 
-// The game as the big screen last published it. The state came over the network, so a
+// The game as the scorer last published it. The state came over the network, so a
 // malformed one shows an error instead of breaking the page.
 function boardHtml(){
   try{
@@ -113,25 +112,25 @@ function boardHtml(){
     const game=new Game({state:st});
     const msg=note?{t:note,kind:'bad'}:view.msg&&typeof view.msg.t==='string'?view.msg:null;
     const sheet=sheetHtml(game,{pending:view.pending,canNew:false});
-    return `${host?'':'<p class="warn">The big screen isn\'t connected, so scores can\'t be entered until it\'s back.</p>'}
+    return `${host?'':'<p class="warn">The scorer isn\'t connected, so scores can\'t be entered until it\'s back.</p>'}
       <div class="players">${playersHtml(game)}</div>
       <div class="pad" ${busy||!host?'aria-busy="true"':''}>${padHtml(game,{buffer,mult})}
       <div class="msg ${msg?esc(msg.kind):''}" role="status" aria-live="polite">${msg?esc(msg.t):''}</div></div>
       ${sheet?`<div class="overlay kp-sheet" ${busy||!host?'aria-busy="true"':''}>${sheet}</div>`:''}`;
   }catch(e){
-    return '<p class="empty err">The big screen sent something this page can\'t show.</p>';
+    return '<p class="empty err">The scorer sent something this page can\'t show.</p>';
   }
 }
 
 function render(){
   if(!active) return;
   if(!creds){root.innerHTML=`<div class="kp">${formHtml()}</div>`; return;}
-  const top=`<div class="kp-top"><span class="dot ${host&&link==='live'?'live':''}"></span><span>Big screen <b>${esc(creds.code)}</b> · ${statusText()}</span><span class="spacer"></span><button class="ghost" data-act="leave">Leave</button></div>`;
+  const top=`<div class="kp-top"><span class="dot ${host&&link==='live'?'live':''}"></span><span>Scorer <b>${esc(creds.code)}</b> · ${statusText()}</span><span class="spacer"></span><button class="ghost" data-act="leave">Leave</button></div>`;
   let body;
-  if(link==='waiting') body=`<div class="card kp-wait"><p>Waiting for big screen <b>${esc(creds.code)}</b>. It may be reloading or asleep, and this page carries on when it's back.</p>
+  if(link==='waiting') body=`<div class="card kp-wait"><p>Waiting for scorer <b>${esc(creds.code)}</b>. It may be reloading or asleep, and this page carries on when it's back.</p>
     <div class="row"><button class="btn" data-act="other">Use a different code</button></div></div>`;
-  else if(!view) body='<p class="empty">Connecting to the big screen…</p>';
-  else if(!view.state) body='<p class="empty">A new game is being set up on the big screen.</p>';
+  else if(!view) body='<p class="empty">Connecting to the scorer…</p>';
+  else if(!view.state) body='<p class="empty">A new game is being set up on the scorer.</p>';
   else body=boardHtml();
   root.innerHTML=`<div class="kp">${top}${body}</div>`;
 }
@@ -163,7 +162,7 @@ root.addEventListener('submit',e=>{
 root.addEventListener('input',e=>{if(e.target.id==='kpCode') form.code=e.target.value;});
 
 /* ---------- Public ---------- */
-// m: the route match, with an optional code and key from the big screen's QR code.
+// m: the route match, with an optional code and key from the scorer's QR code.
 export function setActive(on,m){
   if(!on){
     if(active){active=false; root.hidden=true; root.innerHTML=''; disconnect(); awake.release();}

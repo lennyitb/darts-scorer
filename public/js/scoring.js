@@ -25,6 +25,27 @@ export function checkout(rem,left){
   if(left>=3) for(const a of SETUP) for(const b of SETUP){ if(b.s>a.s) continue; const f=FIN.get(rem-a.s-b.s); if(f){const c=a.c+b.c+f.c+6; if(c<bc){bc=c;best=[a.l,b.l,f.l];}}}
   coCache.set(key,best); return best;
 }
+const cosCache=new Map();
+// Up to k double-out routes for `rem` with `left` darts, best first. The first is checkout()'s.
+// Each later route finishes on a different double, or sets up differently, so the list has real choices.
+export function checkouts(rem,left,k=4){
+  if(rem<2||rem>170||left<1) return [];
+  const key=rem+'|'+left+'|'+k; if(cosCache.has(key)) return cosCache.get(key);
+  const all=[];
+  const f1=FIN.get(rem); if(f1) all.push({r:[f1.l],c:f1.c});
+  if(left>=2) for(const a of SETUP){const f=FIN.get(rem-a.s); if(f) all.push({r:[a.l,f.l],c:a.c+f.c+3});}
+  if(left>=3) for(const a of SETUP) for(const b of SETUP){ if(b.s>a.s) continue; const f=FIN.get(rem-a.s-b.s); if(f) all.push({r:[a.l,b.l,f.l],c:a.c+b.c+f.c+6});}
+  // Stable sort keeps checkout()'s tie-breaking, so the first route matches it.
+  all.sort((x,y)=>x.c-y.c);
+  const out=[], seen=new Set();
+  for(const {r} of all){
+    const sig=r[0]+'>'+r.at(-1);
+    if(seen.has(sig)) continue;
+    seen.add(sig); out.push(r);
+    if(out.length>=k) break;
+  }
+  cosCache.set(key,out); return out;
+}
 
 /* ---------- Fewest darts to finish ---------- */
 // Every score one dart can make, and the ones that also count as a double.

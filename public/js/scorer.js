@@ -1,8 +1,9 @@
 /* The scoreboard: rendering and input for the game in progress, the new-game
-   sheet, and big-screen mode with phones as the keypad. Game rules and state live in game.js. */
+   sheet, phone keypads, and feeding the big screen tab. Game rules and state live in game.js. */
 import {Game} from './game.js';
-import {esc, dialogOpen} from './ui.js';
-import {playersHtml, padHtml, sheetHtml, entryHtml} from './board.js';
+import {esc, dialogOpen, openDialog, closeDialog} from './ui.js';
+import {confetti as burst, stopConfetti} from './confetti.js';
+import {playersHtml, padHtml, sheetHtml} from './board.js';
 import {openRoom, sendRoom, closeRoom, eventsUrl, Channel, Publisher, Awake} from './remote.js';
 import {qrSvg} from './qr.js';
 import {api, session, onSession, queueGame, syncStatus, onSync, flush} from './api.js';
@@ -14,6 +15,7 @@ let game=null, active=false, setupOpen=false, draft=null, buffer='', mult=1, pen
 let roster=null, rosterLoading=false, lastSent='';
 const $=id=>document.getElementById(id);
 const emit=(type,...a)=>{if(type==='say') say(...a); else if(type==='confetti') confetti(...a);};
+function confetti(size){if(active) burst(size); if(cast&&hosting()) try{cast.postMessage({type:'confetti',size});}catch(e){}}
 
 /* ---------- State ---------- */
 function save(){try{localStorage.setItem(LS,JSON.stringify(game));}catch(e){}}
@@ -76,42 +78,10 @@ function nextLeg(){stopConfetti(); game.nextLeg(); changed();}
 function cancelPending(){pending=null; render();}
 function setMode(m){S().mode=m; buffer=''; mult=1; save(); render();}
 
-/* ---------- Confetti ---------- */
-let confettiRun=0;
-// A match win gets the full show; a leg win a smaller, shorter one.
-function confetti(size='match'){
-  if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const cv=$('confetti'), ctx=cv.getContext('2d');
-  const dpr=window.devicePixelRatio||1, W=innerWidth, H=innerHeight;
-  cv.width=W*dpr; cv.height=H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
-  const cs=getComputedStyle(document.documentElement);
-  const colors=[cs.getPropertyValue('--red'),cs.getPropertyValue('--green'),'#f3e6c4','#1b221e','#e8b93a'].map(c=>c.trim());
-  const leg=size==='leg', nBurst=leg?45:110, nRain=leg?0:90, dur=leg?3200:5500;
-  const parts=[];
-  const burst=(x,dir)=>{for(let i=0;i<nBurst;i++){const a=(-90+dir*(20+Math.random()*40))*Math.PI/180, v=(leg?8:9)+Math.random()*(leg?6:9);
-    parts.push({x,y:H+10,vx:Math.cos(a)*v,vy:Math.sin(a)*v*1.35,w:6+Math.random()*6,h:8+Math.random()*8,r:Math.random()*6,vr:(Math.random()-.5)*.35,c:colors[i%colors.length],o:1});}};
-  burst(W*0.05,1); burst(W*0.95,-1);
-  if(nRain) setTimeout(()=>{for(let i=0;i<nRain;i++) parts.push({x:Math.random()*W,y:-20-Math.random()*H*.3,vx:(Math.random()-.5)*3,vy:2+Math.random()*3,w:6+Math.random()*6,h:8+Math.random()*8,r:Math.random()*6,vr:(Math.random()-.5)*.3,c:colors[i%colors.length],o:1});},350);
-  const id=++confettiRun, t0=performance.now();
-  (function frame(t){
-    if(id!==confettiRun) return;
-    ctx.clearRect(0,0,W,H);
-    const age=t-t0;
-    for(const p of parts){
-      p.vy+=0.28; p.vx*=0.985; p.vy=Math.min(p.vy,6+Math.abs(p.vx)); p.x+=p.vx+Math.sin((age+p.r*100)/260)*0.8; p.y+=p.vy; p.r+=p.vr;
-      if(age>dur-1700) p.o=Math.max(0,p.o-0.02);
-      ctx.save(); ctx.globalAlpha=p.o; ctx.translate(p.x,p.y); ctx.rotate(p.r); ctx.scale(1,Math.cos(p.r*2));
-      ctx.fillStyle=p.c; ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h); ctx.restore();
-    }
-    if(age<dur) requestAnimationFrame(frame); else ctx.clearRect(0,0,W,H);
-  })(t0);
-}
-function stopConfetti(){confettiRun++; const cv=$('confetti'); cv.getContext('2d').clearRect(0,0,cv.width,cv.height);}
-
 function say(t,kind){msg={t,kind}; clearTimeout(msgTimer); msgTimer=setTimeout(()=>{msg=null;renderMsg();},2600); renderMsg();}
 
 /* ---------- Render ---------- */
-function render(){draw(); renderBig(); queuePublish();}
+function render(){draw(); renderPhones(); queuePublish();}
 function draw(){
   const showSetup=active&&(setupOpen||!game);
   $('setup').hidden=!showSetup; $('setup').classList.toggle('inline',!game);
@@ -130,18 +100,16 @@ function renderRules(){
   $('rules').innerHTML=`<b>${parts.charAt(0).toUpperCase()+parts.slice(1)}</b>${s.ranked?syncPill():''}<br>${cfg.legsToWin>1?`First to ${cfg.legsToWin} legs, leg ${s.leg}`:'Single leg'}`;
 }
 
-function renderPlayers(){const el=$('players'); el.dataset.n=S().players.length; el.innerHTML=playersHtml(game,{big:bigOn()});}
+function renderPlayers(){const el=$('players'); el.dataset.n=S().players.length; el.innerHTML=playersHtml(game);}
 
 function renderPad(){
   $('pad').innerHTML=padHtml(game,{buffer,mult})+'<div class="msg" id="msg" role="status" aria-live="polite"></div>';
   renderMsg();
 }
-// Messages show under the pad, or in a banner on the big screen, where the pad is hidden.
+// Messages show under the pad, and on the big screen and phones.
 function renderMsg(){
-  for(const [id,cls] of [['msg','msg'],['banner','banner']]){
-    const el=$(id); if(!el) continue;
-    el.className=cls+(msg?' '+msg.kind:''); el.textContent=msg?msg.t:'';
-  }
+  const el=$('msg');
+  if(el){el.className='msg'+(msg?' '+msg.kind:''); el.textContent=msg?msg.t:'';}
   queuePublish();
 }
 
@@ -268,72 +236,71 @@ function endDrag(e){
   if(e.type==='pointerup'&&to!==from) moveSeat(from,to); else renderSetup();
 }
 
-/* ---------- Big screen ----------
-   This browser runs the game and shows it large, and phones act as its keypad (keypad.js): they
-   send commands here and render the view published back. The room is kept in sessionStorage, so
-   a reload resumes it but another tab doesn't take it over. */
-const BIG='darts-bigscreen-v1';
+/* ---------- Phone keypads ----------
+   Phones can enter scores for the game in this tab (keypad.js): they send commands here and
+   render the view published back. Independent of the big screen: pairing works with or without
+   one open. The room is kept in sessionStorage, so a reload resumes it but another tab doesn't
+   take it over. */
+const PHONES='darts-phones-v1';
 const LOOPBACK=/^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|0\.0\.0\.0)$/;
 const awake=new Awake();
-// big: in big-screen mode. room: {code, hostKey, key} once open. link: 'connecting', 'live', 'down' or 'moved'.
-// pairOpen: the pairing card is showing; paired: a phone has connected since this page loaded.
-let big=false, room=null, chan=null, publisher=null, phones=0, link='off', pairOpen=false, paired=false, bigKey='', retryTimer=null;
+// pairing: phones are on. room: {code, hostKey, key} once open. link: 'off', 'connecting', 'live', 'down' or 'moved'.
+let pairing=false, room=null, chan=null, publisher=null, phones=0, link='off', retryTimer=null, phonesKey='';
 // rev changes with anything a command could depend on, so a command sent against an older board
 // is refused instead of landing twice. Seeded from the clock so a reload never repeats one.
 let rev=Date.now(), revKey='', acks=[], pubQueued=false;
-const bigOn=()=>big&&active;
 
-function storeRoom(){try{if(big&&room) sessionStorage.setItem(BIG,JSON.stringify(room)); else sessionStorage.removeItem(BIG);}catch(e){}}
+function storeRoom(){try{if(pairing&&room) sessionStorage.setItem(PHONES,JSON.stringify(room)); else sessionStorage.removeItem(PHONES);}catch(e){}}
+const keypadUrl=()=>room?`${new URL('.',location.href).href}#/keypad/${room.code}/${room.key}`:null;
 
 // Opens a room, or reopens creds' room with the same code (after a reload or a server restart).
 async function connectRoom(creds){
   clearTimeout(retryTimer);
   if(chan){chan.close(); chan=null;}
-  link='connecting'; renderBig();
+  link='connecting'; renderPhones();
   let r;
   try{ r=await openRoom(creds); }
   catch(e){
-    if(!big) return;
-    link='down'; renderBig();
+    if(!pairing) return;
+    link='down'; renderPhones();
     retryTimer=setTimeout(()=>connectRoom(creds),5000);
     return;
   }
-  if(!big){closeRoom(r.code,r.hostKey).catch(()=>{}); return;}
-  if(room&&r.code!==room.code){phones=0; paired=false; pairOpen=true;}
+  if(!pairing){closeRoom(r.code,r.hostKey).catch(()=>{}); return;}
+  if(room&&r.code!==room.code) phones=0;
   room=r; storeRoom();
   chan=new Channel(eventsUrl(r.code,r.hostKey),{onEvent:onHostEvent,
-    onStatus:st=>{if(link!=='moved'){link=st==='live'?'live':'down'; renderBig();}}});
-  renderBig();
+    onStatus:st=>{if(link!=='moved'){link=st==='live'?'live':'down'; renderPhones();}}});
+  renderPhones();
 }
 
 function onHostEvent(m){
   switch(m.type){
     // The server may have restarted and lost the last view, so send it again.
-    case 'hello': phones=m.phones; if(phones){paired=true; pairOpen=false;} else if(!paired) pairOpen=true; publisher.reset(); queuePublish(); break;
-    case 'presence': if(typeof m.phones==='number'){if(m.phones&&!paired){paired=true; pairOpen=false;} phones=m.phones;} break;
+    case 'hello': phones=m.phones; publisher.reset(); queuePublish(); break;
+    case 'presence': if(typeof m.phones==='number') phones=m.phones; break;
     case 'command': applyRemote(m.cmd); return;
     case 'gone': connectRoom(room); return;
     case 'replaced': link='moved'; if(chan){chan.close(); chan=null;} break;
-    case 'closed': exitBig(); return;
+    case 'closed': stopPhones(); return;
   }
-  renderBig();
+  renderPhones();
 }
 
-export function enterBig(){
-  if(big) return;
-  big=true; room=null; phones=0; paired=false; pairOpen=true;
+function startPhones(creds=null){
+  if(pairing) return;
+  pairing=true; room=creds; phones=0;
   publisher=new Publisher(v=>room?sendRoom(room.code,room.hostKey,{state:v}):Promise.reject(new Error('No room')));
-  connectRoom(null); render();
+  awake.hold(); connectRoom(creds);
 }
-export function exitBig(){
-  if(!big) return;
-  big=false; clearTimeout(retryTimer);
+function stopPhones(){
+  if(!pairing) return;
+  pairing=false; clearTimeout(retryTimer);
   if(chan){chan.close(); chan=null;}
   if(publisher){publisher.stop(); publisher=null;}
   if(room) closeRoom(room.code,room.hostKey).catch(()=>{});
   room=null; phones=0; link='off'; storeRoom(); awake.release();
-  if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
-  render();
+  renderPhones();
 }
 // Takes the room back from another tab, picking up the game where that tab saved it.
 function takeBack(){
@@ -345,9 +312,9 @@ function takeBack(){
 async function rotate(){
   const old=room;
   if(chan){chan.close(); chan=null;}
-  room=null; phones=0; paired=false; pairOpen=true; renderBig();
+  room=null; phones=0; renderPhones();
   if(old) await closeRoom(old.code,old.hostKey).catch(()=>{});
-  if(big) connectRoom(null);
+  if(pairing) connectRoom(null);
 }
 
 function refreshRev(){
@@ -361,6 +328,7 @@ function remoteView(){
   return {rev,state:live?S():null,pending:live&&pending?{v:pending.v,min:pending.min}:null,msg,acks};
 }
 function queuePublish(){
+  queueCast();
   if(!publisher||pubQueued) return;
   pubQueued=true;
   queueMicrotask(()=>{pubQueued=false; if(publisher&&room) publisher.push(remoteView());});
@@ -400,7 +368,7 @@ function applyRemote(c){
   refreshRev();
   let why=null;
   if(c.rev!==rev) why='The board changed before that arrived. Check it and enter again.';
-  else if(!game||setupOpen) why='A new game is being set up on the big screen.';
+  else if(!game||setupOpen) why='A new game is being set up on the scorer.';
   else {
     const move=checkRemote(c);
     if(typeof move==='string') why=move;
@@ -411,40 +379,85 @@ function applyRemote(c){
   render();
 }
 
-function renderBig(){
-  const on=bigOn(), bar=$('bigbar');
-  document.body.classList.toggle('big',on);
-  bar.hidden=!on;
-  if(!on){bigKey=''; if(!big) awake.release(); return;}
-  awake.hold();
-  const key=JSON.stringify([room&&room.code,phones,link,pairOpen,!!document.fullscreenElement,location.href]);
-  if(key!==bigKey){bigKey=key; bar.innerHTML=bigbarHtml();}
-  const t=$('typing'), show=!!buffer&&!!game&&!setupOpen;
-  t.hidden=!show; t.innerHTML=show?entryHtml(game,buffer):'';
+// The chip in the game header, and the pairing dialog while it's open.
+function renderPhones(){
+  const key=JSON.stringify([pairing,room&&room.code,phones,link,location.href]);
+  if(key===phonesKey) return;
+  phonesKey=key;
+  const el=$('phones');
+  if(el) el.innerHTML=pairing?phoneChip():'';
+  if(document.getElementById('pairDlg')) openPhones();
+  queueCast();
+}
+function phoneChip(){
+  if(link==='moved') return `<button class="phonechip moved" data-act="phones"><span class="dot"></span>Phones moved to another tab</button>`;
+  const live=phones&&link==='live';
+  const what=!room?(link==='down'?'Reconnecting…':'Opening…'):`${room.code} · ${phones?`${phones} phone${phones>1?'s':''}`:'No phone yet'}`;
+  return `<button class="phonechip" data-act="phones" title="Phone keypads"><span class="dot ${live?'live':''}"></span>${what}</button>`;
 }
 
-function bigbarHtml(){
-  const btns=`<button class="ghost" data-act="bigfull">${document.fullscreenElement?'Leave full screen':'Full screen'}</button><button class="ghost" data-act="bigexit">Exit big screen</button>`;
-  if(link==='moved') return `<div class="bigchip moved"><span class="dot"></span><span><b>This big screen moved to another tab.</b> Phones are sending scores there now.</span>
-    <span class="spacer"></span><button class="ghost" data-act="bigtake">Use this tab</button><button class="ghost" data-act="bigexit">Exit big screen</button></div>`;
-  if(!room) return `<div class="bigchip"><span class="dot"></span><span>${link==='down'?"Can't reach the server. Trying again…":'Opening the big screen…'}</span><span class="spacer"></span>${btns}</div>`;
-  const down=link==='down'?'<span class="warn-text">Reconnecting…</span>':'';
-  if(pairOpen){
-    const base=new URL('.',location.href).href, url=`${base}#/keypad/${room.code}/${room.key}`;
-    return `<div class="bigcard">
-      <div class="qrbox" data-url="${esc(url)}">${qrSvg(url)}</div>
-      <div class="pairtext">
-        <h2>Enter scores from a phone</h2>
-        <p>Scan the code with the phone's camera. Or open <b>${esc(base)}</b> on the phone, tap <b>Big screen</b>, choose <b>Use this device as a keypad</b> and enter</p>
-        <div class="code" data-code="${room.code}">${room.code}</div>
-        ${LOOPBACK.test(location.hostname)?`<p class="warn">Phones can't open <b>${esc(location.host)}</b>, because to a phone that address means the phone itself. Open this page at the address phones use, such as your public URL, and start the big screen there.</p>`:''}
-        <div class="row">${down}${phones?'<button class="btn primary" data-act="pairdone">Done</button>':''}${btns}</div>
-      </div></div>`;
-  }
-  return `<div class="bigchip"><span class="dot ${phones&&link==='live'?'live':''}"></span><span><b>${room.code}</b> · ${phones?`${phones} phone${phones>1?'s':''}`:'No phone connected'}</span>${down}
-    <span class="spacer"></span><button class="ghost" data-act="pairmore">Pair a phone</button><button class="ghost" data-act="rotate">Disconnect phones</button>${btns}</div>`;
+function pairHtml(){
+  const intro=`<h2 id="pairDlg">Phone keypads</h2>`;
+  if(!pairing) return `${intro}
+    <p>Enter scores for this game from phones. This works on its own, with or without a big screen open.</p>
+    <div class="choice"><button class="btn primary" data-act="pairstart">Pair phones with this scorer</button>
+      <p class="sub">Shows a code and a QR code for phones to join.</p></div>
+    <div class="choice"><button class="btn" data-act="pairjoin">Use this device as a keypad</button>
+      <p class="sub">Enter scores for a scorer that's already showing a code.</p></div>
+    <div class="row"><button class="btn" data-close>Cancel</button></div>`;
+  if(link==='moved') return `${intro}<p><b>Phones moved to another tab.</b> They're sending scores there now.</p>
+    <div class="row"><button class="btn primary" data-act="bigtake">Use this tab</button><button class="btn" data-act="pairstop">Stop using phones</button><button class="btn" data-close>Close</button></div>`;
+  if(!room) return `${intro}<p>${link==='down'?"Can't reach the server. Trying again…":'Opening a code for phones…'}</p>
+    <div class="row"><button class="btn" data-act="pairstop">Stop using phones</button><button class="btn" data-close>Close</button></div>`;
+  const base=new URL('.',location.href).href, url=keypadUrl();
+  return `<div class="paircard">
+    <div class="qrbox" data-url="${esc(url)}">${qrSvg(url)}</div>
+    <div class="pairtext">
+      ${intro}
+      <p>Scan the code with a phone's camera. Or open <b>${esc(base)}</b> on the phone, tap <b>Phones</b>, choose <b>Use this device as a keypad</b> and enter</p>
+      <div class="code" data-code="${room.code}">${room.code}</div>
+      <p class="sub">${link==='down'?'<span class="warn-text">Reconnecting…</span> ':''}${phones?`${phones} phone${phones>1?'s':''} connected.`:'No phone connected yet.'}</p>
+      ${LOOPBACK.test(location.hostname)?`<p class="warn">Phones can't open <b>${esc(location.host)}</b>, because to a phone that address means the phone itself. Open this page at the address phones use, such as your public URL, and pair from there.</p>`:''}
+    </div></div>
+    <div class="row"><button class="btn primary" data-close>Done</button><button class="btn" data-act="rotate">Disconnect phones</button><button class="btn" data-act="pairstop">Stop using phones</button></div>`;
 }
-document.addEventListener('fullscreenchange',()=>renderBig());
+export function openPhones(){
+  openDialog(pairHtml(),{onClick:(e,b)=>{
+    if(!b) return;
+    switch(b.dataset.act){
+      case 'pairstart': location.hash='#/'; startPhones(); openPhones(); break;
+      case 'pairjoin': closeDialog(); location.hash='#/keypad'; break;
+      case 'pairstop': stopPhones(); closeDialog(); break;
+      case 'rotate': rotate(); break;
+      case 'bigtake': takeBack(); break;
+    }
+  }});
+}
+
+/* ---------- Big screen ----------
+   A separate tab (#/screen, screen.js) that only shows the game: no controls, so it can be cast
+   to a TV. This tab sends it everything it shows over a BroadcastChannel, including what's half
+   typed and the messages that pop up. With no scorer tab answering, it reads the saved game. */
+const cast=typeof BroadcastChannel==='function'?new BroadcastChannel('darts-screen'):null;
+let castQueued=false;
+function castView(){
+  return {type:'view',game:game?{state:S(),done:game.done}:null,setup:setupOpen||!game,
+    pending:pending?{v:pending.v,min:pending.min}:null,buffer,msg,
+    phones:pairing&&room&&link!=='moved'?{code:room.code,url:keypadUrl(),n:phones}:null};
+}
+// The big screen and keypad routes load this module too, but only a scorer tab feeds the screen.
+const hosting=()=>!document.body.classList.contains('screen-mode')&&!document.body.classList.contains('keypad-mode');
+function queueCast(){
+  if(!cast||castQueued||!hosting()) return;
+  castQueued=true;
+  queueMicrotask(()=>{castQueued=false; try{cast.postMessage(castView());}catch(e){}});
+}
+if(cast) cast.onmessage=e=>{if(e.data&&e.data.type==='hello') queueCast();};
+export function openScreen(){
+  const w=window.open(new URL('.',location.href).href+'#/screen','darts-screen');
+  if(w) w.focus(); else say('Allow pop-ups to open the big screen','bad');
+  queueCast();
+}
 
 /* ---------- Events ---------- */
 function onClick(e){
@@ -481,15 +494,10 @@ function onClick(e){
     case 'signin': openSignIn(); break;
     case 'sync': {const st=syncStatus(S().ranked.id).state;
       if(st==='auth') openSignIn(); else if(st==='rejected') say(syncStatus(S().ranked.id).msg,'bad'); else flush(); break;}
-    case 'bigexit': exitBig(); break;
-    case 'bigtake': takeBack(); break;
-    case 'bigfull': if(document.fullscreenElement) document.exitFullscreen().catch(()=>{}); else document.documentElement.requestFullscreen().catch(()=>{}); break;
-    case 'pairmore': pairOpen=true; renderBig(); break;
-    case 'pairdone': pairOpen=false; renderBig(); break;
-    case 'rotate': rotate(); break;
+    case 'phones': openPhones(); break;
   }
 }
-for(const id of ['game','setup','modal','bigbar']) $(id).addEventListener('click',onClick);
+for(const id of ['game','setup','modal']) $(id).addEventListener('click',onClick);
 $('setup').addEventListener('input',e=>{
   const t=e.target; if(!draft) return;
   if(t.dataset.name!=null) draft.names[+t.dataset.name]=t.value;
@@ -532,10 +540,6 @@ export function setActive(on){if(on&&!active) roster=null; if(!on) stopConfetti(
 // Anything unsent from last time is already waiting in the outbox, so only later changes need queueing.
 export function init(){
   load(); if(game&&S().ranked) lastSent=JSON.stringify(game.log());
-  let r=null; try{r=JSON.parse(sessionStorage.getItem(BIG)||'null');}catch(e){}
-  if(r&&typeof r.code==='string'){
-    big=true; room=r;
-    publisher=new Publisher(v=>room?sendRoom(room.code,room.hostKey,{state:v}):Promise.reject(new Error('No room')));
-    connectRoom(r);
-  }
+  let r=null; try{r=JSON.parse(sessionStorage.getItem(PHONES)||'null');}catch(e){}
+  if(r&&typeof r.code==='string'&&!/^#\/(screen|keypad)/.test(location.hash)) startPhones(r);
 }

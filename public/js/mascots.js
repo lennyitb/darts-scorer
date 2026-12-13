@@ -161,7 +161,7 @@ function dust(){
 
 // An original drawing: a long, low dragster facing right, huge slicks at the back, skinny
 // front wheels, a tall rear wing, flame decals and fire roaring out of the exhaust headers.
-const WHEEL=(cx,cy,r,hub)=>`<g class="drag-wheel" style="transform-origin:${cx}px ${cy}px">
+const WHEEL=(cx,cy,r,hub)=>`<g class="drag-wheel">
     <circle cx="${cx}" cy="${cy}" r="${r}" fill="#1b1b1f"/><circle cx="${cx}" cy="${cy}" r="${r-4}" fill="none" stroke="#333" stroke-width="2"/>
     <circle cx="${cx}" cy="${cy}" r="${hub}" fill="#c9ccd4" stroke="#8d929c" stroke-width="2"/>
     <path d="M${cx-hub} ${cy} H${cx+hub} M${cx} ${cy-hub} V${cy+hub}" stroke="#8d929c" stroke-width="3"/></g>`;
@@ -208,7 +208,7 @@ function smoke(){
   return `<div class="drag-smoke" aria-hidden="true">${s}</div>`;
 }
 
-const FLAME=`<svg viewBox="0 0 60 100" aria-hidden="true">
+const FLAME=`<svg viewBox="0 0 60 100" preserveAspectRatio="none" aria-hidden="true">
   <path d="M30 100 C6 100 0 80 6 62 C10 50 4 40 10 26 C14 40 22 42 22 30 C22 18 28 8 26 0 C40 14 48 30 44 46 C50 42 52 36 52 30 C60 46 62 64 56 80 C52 92 42 100 30 100 Z" fill="url(#dgWall)"/>
   <path d="M30 100 C18 100 14 90 16 80 C18 72 22 70 22 62 C28 68 30 74 32 66 C34 60 34 54 32 48 C42 58 46 72 44 84 C42 94 36 100 30 100 Z" fill="#fff3a0"/></svg>`;
 function fireWall(){

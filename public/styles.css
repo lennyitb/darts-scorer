@@ -430,7 +430,7 @@ body.screen-idle,body.screen-idle *{cursor:none!important}
 .drag .uc-run{height:24vh;aspect-ratio:400/140;bottom:5vh;animation:drag-run 4s linear forwards}
 .drag .uc-bob{animation:drag-shake .07s linear infinite alternate}
 .drag-strip{opacity:1;animation:calf-rise .4s ease-out both}
-.drag-wheel{animation:drag-spin .18s linear infinite}
+.drag-wheel{transform-box:fill-box;transform-origin:50% 50%;animation:drag-spin .18s linear infinite}
 .drag-flame{transform-box:fill-box;animation:drag-flicker .09s linear infinite alternate}
 .drag-flame-back{transform-origin:100% 50%;animation:drag-flicker .09s linear infinite alternate,drag-blast 4s linear forwards}
 .drag-flame-up{scale:1.3}
@@ -440,14 +440,14 @@ body.screen-idle,body.screen-idle *{cursor:none!important}
 .drag-trail{position:absolute;left:0;bottom:5vh;height:3.2vh;width:100vw;transform-origin:0 50%;transform:scaleX(0);border-radius:2vh;
   background:linear-gradient(90deg,rgba(216,30,0,0),#ff4d00 18%,#ffb01f 55%,#fff3a0);filter:blur(2px);box-shadow:0 0 3vh #ff6a00;
   animation:drag-trail 4s linear forwards}
-.drag-wall i{position:absolute;bottom:3vh;width:calc(11vh * var(--z));aspect-ratio:60/100;margin-left:calc(-5.5vh * var(--z));transform-origin:50% 100%;transform:scale(0);
+.drag-wall i{position:absolute;bottom:2vh;width:calc(16vh * var(--z));aspect-ratio:60/150;margin-left:calc(-8vh * var(--z));transform-origin:50% 100%;transform:scale(0);
   animation:drag-erupt 2.2s ease-out forwards,drag-lick var(--fl) linear infinite alternate;filter:drop-shadow(0 0 2vh rgba(255,110,0,.8))}
-.drag-wall i svg{display:block;width:100%;height:100%}
+.drag-wall i svg{display:block;width:100%;height:100%;overflow:visible}
 .drag-wall b{position:absolute;bottom:10vh;width:calc(.9vh * var(--z));aspect-ratio:1;border-radius:50%;background:#ffd23a;box-shadow:0 0 1.2vh #ff7a00;opacity:0;animation:drag-ember 1.6s ease-out forwards}
-.drag-glow{position:absolute;inset:auto 0 0 0;height:45vh;background:linear-gradient(0deg,rgba(255,90,0,.55),rgba(255,90,0,0));opacity:0;animation:drag-glow 4s linear forwards}
-@keyframes drag-erupt{0%{transform:scale(0,0)}15%{transform:scale(1.25,1.5)}35%{transform:scale(1,1.1)}75%{transform:scale(.9,1);opacity:1}100%{transform:scale(.5,.4);opacity:0}}
+.drag-glow{position:absolute;inset:auto 0 0 0;height:75vh;background:linear-gradient(0deg,rgba(255,90,0,.6),rgba(255,90,0,0));opacity:0;animation:drag-glow 4s linear forwards}
+@keyframes drag-erupt{0%{transform:scale(0,0)}15%{transform:scale(1.2,1.35)}35%{transform:scale(1,1.1)}75%{transform:scale(.95,1);opacity:1}100%{transform:scale(.6,.5);opacity:0}}
 @keyframes drag-lick{from{rotate:-4deg;scale:1 .92}to{rotate:4deg;scale:1 1.08}}
-@keyframes drag-ember{0%{opacity:0;transform:none}15%{opacity:1}100%{opacity:0;transform:translate(3vh,-45vh)}}
+@keyframes drag-ember{0%{opacity:0;transform:none}15%{opacity:1}100%{opacity:0;transform:translate(3vh,-70vh)}}
 @keyframes drag-glow{0%,45%{opacity:0}60%,88%{opacity:1}100%{opacity:0}}
 @keyframes drag-run{
   0%{transform:translateX(-50vh);animation-timing-function:ease-out}

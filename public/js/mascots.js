@@ -1,13 +1,13 @@
 /* Turn mascots on the big screen: for a few seconds as a player's turn starts, Rosie gets a
-   unicorn prancing under a rainbow, Andy a young bull trotting over a meadow and Lenny a sumo
-   wrestler rolling across a sandy ring. Each sits above
+   unicorn prancing under a rainbow, Andy a young bull trotting over a meadow, Lenny a sumo
+   wrestler rolling across a sandy ring and Len a flaming drag car launching down the strip. Each sits above
    the board with pointer-events off, so nothing waits on it.
    The turn logic is pure so tests can drive it; the overlay needs a DOM. */
 
 const word=w=>name=>new RegExp('^'+w+'\\b','i').test(String(name||'').trim());
-export const isRosie=word('rosie'), isAndy=word('andy'), isLenny=word('lenny');
+export const isRosie=word('rosie'), isAndy=word('andy'), isLenny=word('lenny'), isLen=word('len');
 // Which mascot a player gets, if any.
-export function mascotFor(name){return isRosie(name)?'unicorn':isAndy(name)?'calf':isLenny(name)?'sumo':null;}
+export function mascotFor(name){return isRosie(name)?'unicorn':isAndy(name)?'calf':isLenny(name)?'sumo':isLen(name)?'drag':null;}
 
 // Where the match is, to tell a new turn from a re-render, a typed digit or an undo.
 // Null while there is nothing to throw at: no game, the setup screen, or a won leg.
@@ -159,14 +159,81 @@ function dust(){
   return `<div class="sumo-dust" aria-hidden="true">${s}</div>`;
 }
 
+// An original drawing: a long, low dragster facing right, huge slicks at the back, skinny
+// front wheels, a tall rear wing, flame decals and fire roaring out of the exhaust headers.
+const WHEEL=(cx,cy,r,hub)=>`<g class="drag-wheel" style="transform-origin:${cx}px ${cy}px">
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="#1b1b1f"/><circle cx="${cx}" cy="${cy}" r="${r-4}" fill="none" stroke="#333" stroke-width="2"/>
+    <circle cx="${cx}" cy="${cy}" r="${hub}" fill="#c9ccd4" stroke="#8d929c" stroke-width="2"/>
+    <path d="M${cx-hub} ${cy} H${cx+hub} M${cx} ${cy-hub} V${cy+hub}" stroke="#8d929c" stroke-width="3"/></g>`;
+const DRAG=`<svg class="uc-svg drag-svg" viewBox="0 0 400 140" aria-hidden="true">
+  <defs>
+    <linearGradient id="dgBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff3b2f"/><stop offset="1" stop-color="#a0140e"/></linearGradient>
+    <linearGradient id="dgFire" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#fff6b0"/><stop offset=".35" stop-color="#ffc21a"/><stop offset=".7" stop-color="#ff6a00"/><stop offset="1" stop-color="#d81e00" stop-opacity="0"/></linearGradient>
+  </defs>
+  <g class="drag-flame drag-flame-back">
+    <path d="M70 66 C40 50 18 62 -40 52 C-6 70 -30 78 -70 82 C-20 88 20 92 70 84 Z" fill="url(#dgFire)"/>
+    <path d="M70 70 C50 64 34 70 0 66 C24 76 10 80 -14 84 C20 86 44 86 70 80 Z" fill="#fff3a0" opacity=".85"/>
+  </g>
+  <g class="drag-flame drag-flame-up">
+    <path d="M92 52 C84 30 96 22 86 0 C104 14 100 24 108 30 C110 18 118 14 116 4 C128 22 122 40 112 52 Z" fill="url(#dgFire)" transform="rotate(-30 100 52)"/>
+    <path d="M98 52 C94 40 100 34 96 24 C106 32 104 42 108 52 Z" fill="#fff3a0" transform="rotate(-30 100 52)"/>
+  </g>
+  <path d="M60 22 L104 22 L108 30 L64 30 Z" fill="#1e1e24"/>
+  <path d="M80 30 L86 60 M96 30 L94 60" stroke="#3a3a44" stroke-width="4"/>
+  <path d="M62 64 L112 50 L150 50 L170 40 L196 40 L206 52 L392 74 Q398 80 390 84 L112 90 L62 88 Z" fill="url(#dgBody)" stroke="#6e0c08" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M206 58 C236 54 250 66 280 62 C266 70 296 72 316 70 C292 78 252 78 210 80 Z" fill="#ffb01f"/>
+  <path d="M214 62 C236 60 246 68 266 66 C254 72 236 74 216 76 Z" fill="#ffe36a"/>
+  <path d="M170 40 Q182 24 196 40 Z" fill="#9fd6ff" stroke="#1e1e24" stroke-width="2"/>
+  <circle cx="183" cy="34" r="8" fill="#f4f4f4" stroke="#1e1e24" stroke-width="2"/><path d="M178 32 h11" stroke="#1e1e24" stroke-width="3"/>
+  <rect x="104" y="38" width="44" height="14" rx="3" fill="#c9ccd4" stroke="#6b707a" stroke-width="2"/>
+  <path d="M110 38 v-8 M120 38 v-10 M130 38 v-10 M140 38 v-8" stroke="#8d929c" stroke-width="5" stroke-linecap="round"/>
+  <text x="300" y="82" font-family="Impact,Arial Black,sans-serif" font-size="16" fill="#fff" font-style="italic">LEN</text>
+  ${WHEEL(86,96,38,13)}
+  ${WHEEL(372,116,16,6)}
+</svg>`;
+
+function strip(){
+  // An asphalt drag strip with a white starting line and dashed lane markings, smoke at the line.
+  return `<svg class="uc-rainbow drag-strip" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <rect x="-20" y="770" width="1640" height="140" fill="#2b2b30"/>
+    <rect x="-20" y="770" width="1640" height="8" fill="#55555c"/>
+    <path d="M-20 840 H1620" stroke="#f2f2f2" stroke-width="6" stroke-dasharray="70 50"/>
+    <rect x="300" y="778" width="10" height="122" fill="#f2f2f2"/></svg>`;
+}
+function smoke(){
+  // Tire smoke billowing off the slicks during the burnout.
+  let s='';
+  for(let i=0;i<10;i++){const x=(i%5)*3, d=(0.15+i*0.12).toFixed(2), z=(0.8+(i%3)*0.35).toFixed(2);
+    s+=`<i style="left:${x}vw;animation-delay:${d}s;--z:${z}"></i>`;}
+  return `<div class="drag-smoke" aria-hidden="true">${s}</div>`;
+}
+
+const FLAME=`<svg viewBox="0 0 60 100" aria-hidden="true">
+  <path d="M30 100 C6 100 0 80 6 62 C10 50 4 40 10 26 C14 40 22 42 22 30 C22 18 28 8 26 0 C40 14 48 30 44 46 C50 42 52 36 52 30 C60 46 62 64 56 80 C52 92 42 100 30 100 Z" fill="url(#dgWall)"/>
+  <path d="M30 100 C18 100 14 90 16 80 C18 72 22 70 22 62 C28 68 30 74 32 66 C34 60 34 54 32 48 C42 58 46 72 44 84 C42 94 36 100 30 100 Z" fill="#fff3a0"/></svg>`;
+function fireWall(){
+  // A wall of flames that erupts along the strip right behind the car as it launches, plus
+  // embers floating up. The launch is an ease-in, so the delays grow with the square root.
+  let s=`<svg width="0" height="0" style="position:absolute"><defs><linearGradient id="dgWall" x1="0" y1="1" x2="0" y2="0">
+    <stop offset="0" stop-color="#ffd23a"/><stop offset=".45" stop-color="#ff7a00"/><stop offset="1" stop-color="#d81e00"/></linearGradient></defs></svg>`;
+  for(let i=0;i<26;i++){const f=i/25, x=(f*104-4).toFixed(1), d=(1.9+1.3*Math.sqrt(f)).toFixed(2),
+    z=(0.8+((i*7)%5)*0.22).toFixed(2), fl=(0.11+(i%4)*0.03).toFixed(2);
+    s+=`<i style="left:${x}vw;animation-delay:${d}s,${d}s;--z:${z};--fl:${fl}s">${FLAME}</i>`;}
+  let e='';
+  for(let i=0;i<24;i++){const x=(3+((i*41)%96)).toFixed(0), d=(2.1+((i*13)%14)*0.1).toFixed(2), z=(0.6+(i%3)*0.4).toFixed(2);
+    e+=`<b style="left:${x}vw;animation-delay:${d}s;--z:${z}"></b>`;}
+  return `<div class="drag-glow"></div><div class="drag-wall" aria-hidden="true">${s}${e}</div>`;
+}
+
 let timer=0;
-// kind: 'unicorn', 'calf' or 'sumo'.
+// kind: 'unicorn', 'calf', 'sumo' or 'drag'.
 export function mascot(kind){
   stopMascot();
   const el=document.createElement('div');
   el.className='uc '+kind; el.id='mascot'; el.setAttribute('aria-hidden','true');
   const run=art=>`<div class="uc-run"><div class="uc-bob">${art}</div></div>`;
-  el.innerHTML=kind==='sumo'?ring()+dust()+run(SUMO)
+  el.innerHTML=kind==='drag'?strip()+smoke()+fireWall()+'<div class="drag-trail"></div>'+run(DRAG)
+    :kind==='sumo'?ring()+dust()+run(SUMO)
     :kind==='calf'?meadow()+hearts()+run(CALF)
     :rainbow()+sparkles()+run(UNICORN);
   document.body.appendChild(el);

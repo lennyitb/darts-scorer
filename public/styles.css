@@ -386,7 +386,7 @@ body.screen-idle,body.screen-idle *{cursor:none!important}
 .bs-empty h1{font-family:var(--cond);font-weight:800;font-size:clamp(40px,9vh,120px);margin:0;line-height:1}
 .bs-empty p{color:var(--muted);font-size:clamp(16px,3vh,36px);margin:0}
 
-/* Turn mascots (mascots.js): Rosie's unicorn, Andy's calf and Lenny's sumo wrestler, about 4s each */
+/* Turn mascots (mascots.js): Rosie's unicorn, Andy's calf, Lenny's sumo wrestler and Len's drag car, about 4s each */
 .uc{position:fixed;inset:0;z-index:15;pointer-events:none;overflow:hidden;animation:uc-fade 4.2s linear forwards}
 .uc-rainbow{position:absolute;left:0;bottom:0;width:100%;height:100%;opacity:.85}
 .uc-rainbow path{stroke-dasharray:1;stroke-dashoffset:1;stroke-linecap:round;animation:uc-draw 2.6s cubic-bezier(.35,.1,.3,1) .1s forwards}
@@ -425,6 +425,42 @@ body.screen-idle,body.screen-idle *{cursor:none!important}
 .sumo-dust i{position:absolute;bottom:7vh;width:8vh;height:5vh;border-radius:50%;background:#d9bf86;opacity:0;animation:sumo-puff .9s ease-out forwards}
 @keyframes sumo-roll{from{transform:rotate(0)}to{transform:rotate(1080deg)}}
 @keyframes sumo-puff{0%{opacity:.85;transform:scale(.4)}100%{opacity:0;transform:translate(-4vh,-6vh) scale(1.6)}}
+/* Len's drag car: a smoky burnout at the line, then it launches off with fire pouring out the
+   back, leaving a burning trail on the asphalt. */
+.drag .uc-run{height:24vh;aspect-ratio:400/140;bottom:5vh;animation:drag-run 4s linear forwards}
+.drag .uc-bob{animation:drag-shake .07s linear infinite alternate}
+.drag-strip{opacity:1;animation:calf-rise .4s ease-out both}
+.drag-wheel{animation:drag-spin .18s linear infinite}
+.drag-flame{transform-box:fill-box;animation:drag-flicker .09s linear infinite alternate}
+.drag-flame-back{transform-origin:100% 50%;animation:drag-flicker .09s linear infinite alternate,drag-blast 4s linear forwards}
+.drag-flame-up{scale:1.3}
+.drag-flame-up{transform-origin:50% 100%}
+.drag-smoke{position:absolute;left:2vw;bottom:5vh;width:20vw;height:30vh}
+.drag-smoke i{position:absolute;bottom:0;width:calc(14vh * var(--z));aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,rgba(235,235,240,.95),rgba(200,200,210,0) 70%);opacity:0;animation:drag-puff 1.8s ease-out forwards}
+.drag-trail{position:absolute;left:0;bottom:5vh;height:3.2vh;width:100vw;transform-origin:0 50%;transform:scaleX(0);border-radius:2vh;
+  background:linear-gradient(90deg,rgba(216,30,0,0),#ff4d00 18%,#ffb01f 55%,#fff3a0);filter:blur(2px);box-shadow:0 0 3vh #ff6a00;
+  animation:drag-trail 4s linear forwards}
+.drag-wall i{position:absolute;bottom:3vh;width:calc(11vh * var(--z));aspect-ratio:60/100;margin-left:calc(-5.5vh * var(--z));transform-origin:50% 100%;transform:scale(0);
+  animation:drag-erupt 2.2s ease-out forwards,drag-lick var(--fl) linear infinite alternate;filter:drop-shadow(0 0 2vh rgba(255,110,0,.8))}
+.drag-wall i svg{display:block;width:100%;height:100%}
+.drag-wall b{position:absolute;bottom:10vh;width:calc(.9vh * var(--z));aspect-ratio:1;border-radius:50%;background:#ffd23a;box-shadow:0 0 1.2vh #ff7a00;opacity:0;animation:drag-ember 1.6s ease-out forwards}
+.drag-glow{position:absolute;inset:auto 0 0 0;height:45vh;background:linear-gradient(0deg,rgba(255,90,0,.55),rgba(255,90,0,0));opacity:0;animation:drag-glow 4s linear forwards}
+@keyframes drag-erupt{0%{transform:scale(0,0)}15%{transform:scale(1.25,1.5)}35%{transform:scale(1,1.1)}75%{transform:scale(.9,1);opacity:1}100%{transform:scale(.5,.4);opacity:0}}
+@keyframes drag-lick{from{rotate:-4deg;scale:1 .92}to{rotate:4deg;scale:1 1.08}}
+@keyframes drag-ember{0%{opacity:0;transform:none}15%{opacity:1}100%{opacity:0;transform:translate(3vh,-45vh)}}
+@keyframes drag-glow{0%,45%{opacity:0}60%,88%{opacity:1}100%{opacity:0}}
+@keyframes drag-run{
+  0%{transform:translateX(-50vh);animation-timing-function:ease-out}
+  14%{transform:translateX(4vw)}
+  48%{transform:translateX(5vw);animation-timing-function:cubic-bezier(.55,0,.9,.6)}
+  80%{transform:translateX(calc(100vw + 10vh))}
+  100%{transform:translateX(calc(100vw + 10vh))}}
+@keyframes drag-trail{0%,48%{transform:scaleX(0);opacity:1;animation-timing-function:cubic-bezier(.55,0,.9,.6)}80%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:0}}
+@keyframes drag-blast{0%,44%{scale:.7 .9}52%,80%{scale:2.4 1.4}100%{scale:2.4 1.4}}
+@keyframes drag-shake{from{transform:translate(0,0) rotate(-.6deg)}to{transform:translate(.4vh,-.3vh) rotate(.6deg)}}
+@keyframes drag-spin{to{transform:rotate(360deg)}}
+@keyframes drag-flicker{from{opacity:.8;transform:scaleY(.9)}to{opacity:1;transform:scaleY(1.08)}}
+@keyframes drag-puff{0%{opacity:0;transform:scale(.3)}25%{opacity:.9}100%{opacity:0;transform:translate(-6vh,-18vh) scale(2.2)}}
 /* With reduced motion: no running or prancing, just the pair fading in and out in the middle. */
 @media (prefers-reduced-motion: reduce){
   .uc-run{left:50%;animation:none;transform:translateX(-50%)}
@@ -432,5 +468,7 @@ body.screen-idle,body.screen-idle *{cursor:none!important}
   .uc-sparkles{display:none}
   .calf-meadow,.sumo-ring{animation:none}
   .sumo-dust{display:none}
+  .drag-strip,.drag-wheel,.drag-flame,.drag-flame-back{animation:none}
+  .drag-smoke,.drag-trail,.drag-wall,.drag-glow{display:none}
   .uc-rainbow path{animation:none;stroke-dashoffset:0}
 }

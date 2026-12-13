@@ -5,11 +5,12 @@ import {mascotFor, turnKey, mascotStarting} from '../public/js/mascots.js';
 
 const cfg=names=>({start:101,doubleOut:true,doubleIn:false,legsToWin:2,names});
 
-test('Rosie gets the unicorn, Andy the calf and Lenny the sumo wrestler, by first name in any case', ()=>{
+test('Rosie gets the unicorn, Andy the calf, Lenny the sumo wrestler and Len the drag car, by first name in any case', ()=>{
   for(const n of ['Rosie','rosie',' ROSIE ','Rosie P']) assert.equal(mascotFor(n),'unicorn',n);
   for(const n of ['Andy','andy','Andy B']) assert.equal(mascotFor(n),'calf',n);
   for(const n of ['Lenny','lenny','Lenny P']) assert.equal(mascotFor(n),'sumo',n);
-  for(const n of ['Rose','Len','Lennyx','Ambrosie','Andrew','Sandy','',null]) assert.equal(mascotFor(n),null,String(n));
+  for(const n of ['Len','len',' LEN ','Len P']) assert.equal(mascotFor(n),'drag',n);
+  for(const n of ['Rose','Lena','Glen','Lennyx','Ambrosie','Andrew','Sandy','',null]) assert.equal(mascotFor(n),null,String(n));
 });
 
 test("a mascot shows as each of its player's turns starts, and not on undo or re-renders", ()=>{
